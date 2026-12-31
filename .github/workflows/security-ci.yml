@@ -93,8 +93,8 @@ jobs:
           if (!cspMatch) {
             fail('Missing Content-Security-Policy meta tag in index.html.');
           } else {
-            const contentMatch = cspMatch[0].match(/content\s*=\s*["']([^"']+)["']/i);
-            const csp = contentMatch ? contentMatch[1] : '';
+            const contentMatch = cspMatch[0].match(/content\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+            const csp = contentMatch ? (contentMatch[1] || contentMatch[2]) : '';
             const scriptSrc = (csp.match(/script-src\s+([^;]+)/i) || [])[1] || '';
             if (!scriptSrc) {
               fail('CSP is missing explicit script-src directive.');
