@@ -53,3 +53,13 @@ HTML & CSS の基礎（自己紹介 LP 作成済み程度）を学んだ方向�
 1. GitHub リポジトリ（`TanobeYuya/codequest`）をハブとして運用
 2. PC オフ時は Antigravity の Remote Agents 等でリポジトリへ直接修正・PR 作成
 3. `main` ブランチへマージすると **GitHub Pages** が自動更新され、スマホのブラウザから即プレイ確認可能
+
+## セキュリティ体制（無料構成）
+
+- **アプリ側対策**：CSP（`script-src 'self'`・`connect-src 'none'`）、外部スクリプト化（`js/boot.js`）、`applySafeCssDeclarations()` 許可リストサニタイザ、`localStorage` 読み戻し厳格検証、`contain: layout paint;`
+- **自動チェック（GitHub 無料枠）**：
+  - Secret Scanning / Push Protection
+  - Dependabot Alerts / Security Updates / Actions 更新 PR（`.github/dependabot.yml`）
+  - CodeQL SAST（`.github/workflows/codeql.yml`）
+  - 構文チェック・危険 API 静的検査・Trivy SCA/Secret/Misconfig スキャン・PR Dependency Review（`.github/workflows/security-ci.yml`）
+- **レビュー運用**：変更時は必ず独立したセキュリティ専門 Agent（`Security Auditor`）のレビューを実施（詳細は `AGENTS.md`）

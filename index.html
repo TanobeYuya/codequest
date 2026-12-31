@@ -6,14 +6,10 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta name="referrer" content="no-referrer">
   <title>CodeQuest（仮）— HTML &amp; CSS パズル学習ゲーム</title>
   <link id="app-stylesheet" rel="stylesheet" href="css/style.css">
-  <script>
-    (function () {
-      var link = document.getElementById('app-stylesheet');
-      if (link) link.href = 'css/style.css?t=' + Date.now();
-    })();
-  </script>
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -38,7 +34,7 @@
     <!-- 1. タイトル画面 -->
     <section id="screen-title" class="screen screen-title">
       <div class="title-card">
-        <div class="title-badge">PROTOTYPE v0.18</div>
+        <div class="title-badge">PROTOTYPE v0.19</div>
         <h1 class="title-logo">Code<span class="accent">Quest</span></h1>
         <p class="title-sub">HTML &amp; CSS パズルゲーム</p>
 
@@ -159,7 +155,7 @@
         <form id="ranking-form" class="ranking-form">
           <label for="input-nickname" class="ranking-label">あだ名を入れてスコアを記録（1〜12文字）</label>
           <div class="ranking-input-row">
-            <input id="input-nickname" class="text-input" type="text" maxlength="12" placeholder="例：ゆうや" autocomplete="nickname">
+            <input id="input-nickname" class="text-input" type="text" maxlength="12" placeholder="例：ゆうしゃ" autocomplete="nickname">
             <button id="btn-save-score" class="btn btn-primary" type="submit">登録</button>
           </div>
           <div id="ranking-save-msg" class="save-msg"></div>
@@ -192,41 +188,7 @@
     </section>
   </div>
 
-  <!-- キャッシュ残り防止：毎回 ?t=Date.now() 付きで順番に読み込み -->
-  <script>
-    (function () {
-      var reloadBtn = document.getElementById('btn-force-reload');
-      if (reloadBtn) {
-        reloadBtn.addEventListener('click', function () {
-          var base = window.location.href.split('#')[0].split('?')[0];
-          window.location.replace(base + '?reload=' + Date.now());
-        });
-      }
-
-      var bust = Date.now();
-      var scripts = [
-        'js/assets.js',
-        'js/score.js',
-        'data/puzzles.js',
-        'data/boss.js',
-        'js/inspector.js',
-        'js/main.js'
-      ];
-      function loadNext(index) {
-        if (index >= scripts.length) return;
-        var s = document.createElement('script');
-        s.src = scripts[index] + '?t=' + bust;
-        s.onload = function () { loadNext(index + 1); };
-        s.onerror = function () {
-          var box = document.getElementById('runtime-alert');
-          var msg = document.getElementById('runtime-alert-msg');
-          if (msg) msg.textContent = scripts[index] + ' の読み込みに失敗しました。再読み込みしてください。';
-          if (box) box.classList.remove('hidden');
-        };
-        document.body.appendChild(s);
-      }
-      loadNext(0);
-    })();
-  </script>
+  <!-- キャッシュ残り防止：外部ブートローダーで ?t=Date.now() 付き順次読み込み（CSP準拠） -->
+  <script src="js/boot.js" defer></script>
 </body>
 </html>

@@ -88,10 +88,42 @@
         const raw = global.localStorage.getItem(STORAGE_KEY);
         const list = raw ? JSON.parse(raw) : [];
         if (!Array.isArray(list)) return [];
+        const allowedRanks = ['S', 'A', 'B', 'C'];
         return list
+          .filter(function (item) {
+            return item && typeof item === 'object' && !Array.isArray(item);
+          })
+          .map(function (item) {
+            const nickname = typeof item.nickname === 'string' ? item.nickname.trim().slice(0, 12) : '';
+            const rawScore = Number(item.score);
+            const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
+            const rank = allowedRanks.indexOf(item.rank) >= 0 ? item.rank : getRank(score);
+            const rawTime = Number(item.clearTimeSec);
+            const hasValidTime =
+              item.clearTimeSec !== null &&
+              item.clearTimeSec !== '' &&
+              item.clearTimeSec !== undefined &&
+              Number.isFinite(rawTime);
+            const clearTimeSec = hasValidTime ? Math.max(0, Math.min(99999, Math.round(rawTime))) : 9999;
+            const rawHp = Number(item.hpLeft);
+            const hpLeft = Number.isFinite(rawHp) ? Math.max(0, Math.min(10, Math.round(rawHp))) : 0;
+            return {
+              id: typeof item.id === 'string' ? item.id.slice(0, 64) : 'local-unknown',
+              nickname: nickname,
+              score: score,
+              rank: rank,
+              hpLeft: hpLeft,
+              clearTimeSec: clearTimeSec,
+              cleared: !!item.cleared,
+              createdAt: typeof item.createdAt === 'string' ? item.createdAt.slice(0, 40) : ''
+            };
+          })
+          .filter(function (item) {
+            return item.nickname.length >= 1;
+          })
           .sort(function (a, b) {
             if (b.score !== a.score) return b.score - a.score;
-            return (a.clearTimeSec || 9999) - (b.clearTimeSec || 9999);
+            return a.clearTimeSec - b.clearTimeSec;
           })
           .slice(0, MAX_RANKINGS);
       } catch (e) {
@@ -109,13 +141,15 @@
       const allowedRanks = ['S', 'A', 'B', 'C'];
       const safeRank = allowedRanks.indexOf(entry.rank) >= 0 ? entry.rank : getRank(safeScore);
 
+      const rawHp = Number(entry.hpLeft);
+      const rawTime = Number(entry.clearTimeSec);
       const record = {
         id: 'local-' + Date.now(),
         nickname: nickname,
         score: safeScore,
         rank: safeRank,
-        hpLeft: Math.max(0, Number(entry.hpLeft) || 0),
-        clearTimeSec: Math.max(0, Math.round(Number(entry.clearTimeSec) || 0)),
+        hpLeft: Number.isFinite(rawHp) ? Math.max(0, Math.min(10, Math.round(rawHp))) : 0,
+        clearTimeSec: Number.isFinite(rawTime) ? Math.max(0, Math.min(99999, Math.round(rawTime))) : 9999,
         cleared: !!entry.cleared,
         createdAt: new Date().toISOString()
       };

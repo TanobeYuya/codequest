@@ -180,6 +180,7 @@
     const textareaEl = document.createElement('textarea');
     textareaEl.className = 'inspector-textarea';
     textareaEl.rows = 5;
+    textareaEl.maxLength = 2000;
     textareaEl.spellcheck = false;
     textareaEl.setAttribute('autocapitalize', 'none');
     textareaEl.setAttribute('autocomplete', 'off');

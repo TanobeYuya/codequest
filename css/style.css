@@ -529,6 +529,7 @@ body {
   padding: 16px;
   background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 75%, #e2e8f0 75%, #cbd5e1 100%);
   overflow: hidden;
+  contain: layout paint;
   display: flex;
   align-items: flex-end;
   justify-content: center;

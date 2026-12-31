@@ -1,6 +1,6 @@
 /**
- * CodeQuest（仮） v0.18
- * クイズバトル廃止・全5階層 視覚連動パズル一本化
+ * CodeQuest（仮） v0.19
+ * セキュリティ強化（CSP準拠・CSS許可リストサニタイザ・localStorage検証強化）
  * （1F 岩→鍵 / 2F 空白橋→文字サイズ / 3F passage.html閉じタグ忘れ / 4F 壊れた信号機 / 5F ボス）
  * パズル反映回数制限（Normal/Hard は「反映する」3回まで／超過HP-1、Easy は即時反映＆無限）
  */
@@ -81,9 +81,89 @@
     return chunks.join(';');
   }
 
+  const SAFE_CSS_PROPS = Object.freeze({
+    display: true,
+    opacity: true,
+    visibility: true,
+    color: true,
+    background: true,
+    'background-color': true,
+    'font-size': true,
+    'font-weight': true,
+    'line-height': true,
+    'text-align': true,
+    border: true,
+    'border-width': true,
+    'border-style': true,
+    'border-color': true,
+    'border-radius': true,
+    outline: true,
+    'outline-color': true,
+    'outline-style': true,
+    'outline-width': true,
+    padding: true,
+    'padding-top': true,
+    'padding-right': true,
+    'padding-bottom': true,
+    'padding-left': true,
+    margin: true,
+    'margin-top': true,
+    'margin-right': true,
+    'margin-bottom': true,
+    'margin-left': true,
+    width: true,
+    height: true,
+    'min-width': true,
+    'max-width': true,
+    'min-height': true,
+    'max-height': true,
+    transform: true,
+    'transform-origin': true,
+    'justify-content': true,
+    'align-items': true,
+    'align-content': true,
+    'flex-direction': true,
+    'flex-wrap': true,
+    gap: true,
+    order: true,
+    'z-index': true,
+    position: true,
+    top: true,
+    right: true,
+    bottom: true,
+    left: true,
+    'box-shadow': true,
+    'text-shadow': true,
+    cursor: true
+  });
+
+  const UNSAFE_CSS_VALUE_RE = /\\|url\s*\(|image-set\s*\(|cross-fade\s*\(|element\s*\(|expression\s*\(|src\s*\(|paint\s*\(|@import|javascript:|vbscript:/i;
+
+  function applySafeCssDeclarations(el, declStr) {
+    if (!el || !declStr) return;
+    const clean = String(declStr).replace(/\/\*[\s\S]*?\*\//g, '');
+    const parts = clean.split(';');
+    for (let i = 0; i < parts.length; i++) {
+      const item = parts[i].trim();
+      if (!item) continue;
+      const colonIdx = item.indexOf(':');
+      if (colonIdx <= 0) continue;
+      const prop = item.slice(0, colonIdx).trim().toLowerCase();
+      if (!Object.prototype.hasOwnProperty.call(SAFE_CSS_PROPS, prop)) continue;
+      const val = item
+        .slice(colonIdx + 1)
+        .replace(/\s*!important\s*$/i, '')
+        .trim();
+      if (!val || UNSAFE_CSS_VALUE_RE.test(val)) continue;
+      if (prop === 'position' && !/^(static|relative|absolute)$/i.test(val)) continue;
+      el.style.setProperty(prop, val);
+    }
+  }
+
   function extractLastCssValue(declStr, propName) {
     const clean = String(declStr || '').replace(/\/\*[\s\S]*?\*\//g, '');
-    const re = new RegExp('(?:^|[\\s;])' + propName + '\\s*:\\s*([^;]+)', 'gi');
+    const escapedProp = String(propName || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('(?:^|[\\s;])' + escapedProp + '\\s*:\\s*([^;]+)', 'gi');
     let m;
     let last = '';
     while ((m = re.exec(clean)) !== null) {
@@ -149,7 +229,7 @@
     const tagMatch = cleaned.match(/<([a-zA-Z0-9-]+)([^>]*?)(\/?)>/);
     const result = {
       tag: '',
-      attrs: {},
+      attrs: Object.create(null),
       innerText: ''
     };
     if (!tagMatch) {
@@ -213,7 +293,7 @@
     }
 
     if (opts && opts.cssDeclarations) {
-      el.style.cssText += ';' + opts.cssDeclarations;
+      applySafeCssDeclarations(el, opts.cssDeclarations);
     }
     return parsed;
   }
@@ -537,8 +617,10 @@
     try {
       return fn();
     } catch (err) {
-      const detail = err && err.message ? err.message : String(err);
-      showRuntimeAlert(label + ' の実行中にエラーが発生しました：' + detail);
+      if (global.console && typeof global.console.error === 'function') {
+        global.console.error('[CodeQuest]', label, err);
+      }
+      showRuntimeAlert('処理中にエラーが発生しました。再読み込みをお試しください。');
       return undefined;
     }
   }
@@ -1166,7 +1248,7 @@
         pObj.style.backgroundColor = Assets.DEFINITIONS.player.bg;
         pObj.style.borderColor = Assets.DEFINITIONS.player.border;
         const decls = extractCssDeclarations(puzzle.appliedValues['player:css']);
-        if (decls) pObj.style.cssText += ';' + decls;
+        if (decls) applySafeCssDeclarations(pObj, decls);
       }
     }
 
@@ -1217,7 +1299,7 @@
           sObj.style.color = def.color;
           sObj.style.backgroundColor = def.bg;
           sObj.style.borderColor = def.border;
-          if (signCss) sObj.style.cssText += ';' + signCss;
+          if (signCss) applySafeCssDeclarations(sObj, signCss);
         }
         signWrap.classList.toggle('is-css-hidden', signHidden);
       }
@@ -1241,7 +1323,7 @@
         bChar.classList.toggle('is-block-tag', isBlockTag);
 
         const decls = extractCssDeclarations(puzzle.appliedValues['bridge:css'] || '');
-        if (decls) bChar.style.cssText += ';' + decls;
+        if (decls) applySafeCssDeclarations(bChar, decls);
 
         // 狭い画面幅でも 100px=届かない / 220px=届く を一致させるため font-size をステージ実幅でスケール
         const vp = $('stage-viewport');
@@ -1249,7 +1331,9 @@
         const fsLast = extractLastCssValue(decls, 'font-size');
         const fsMatch = fsLast.match(/^([0-9.]+)px$/i);
         if (fsMatch) {
-          const scaledPx = parseFloat(fsMatch[1]) * stageScale;
+          const rawFs = parseFloat(fsMatch[1]);
+          const safeFs = Number.isFinite(rawFs) ? Math.max(0, Math.min(600, rawFs)) : 16;
+          const scaledPx = safeFs * stageScale;
           bGlyph.style.fontSize = scaledPx + 'px';
           bChar.style.setProperty('font-size', '16px', 'important');
         }
@@ -1298,7 +1382,7 @@
 
       if (wallBox) {
         wallBox.style.cssText = '';
-        if (wallCss) wallBox.style.cssText += ';' + wallCss;
+        if (wallCss) applySafeCssDeclarations(wallBox, wallCss);
 
         if (swallowedGone) {
           wallBox.classList.add('is-css-hidden');
@@ -1319,7 +1403,7 @@
 
       if (gateBox) {
         gateBox.style.cssText = '';
-        if (gateCss) gateBox.style.cssText += ';' + gateCss;
+        if (gateCss) applySafeCssDeclarations(gateBox, gateCss);
 
         if (swallowedGone || missingGateOnly) {
           gateBox.classList.add('is-css-hidden');
@@ -1328,7 +1412,12 @@
           gateBox.classList.remove('is-swallowed', 'is-gate-broken');
           gateBox.classList.add('is-freed');
           if (gateLabelEl) gateLabelEl.textContent = '開通！';
-          if (gateOpStr !== '') gateBox.style.opacity = gateOpStr;
+          if (gateOpStr !== '') {
+            const gOpFree = parseFloat(gateOpStr);
+            if (Number.isFinite(gOpFree)) {
+              gateBox.style.opacity = String(Math.max(0, Math.min(1, gOpFree)));
+            }
+          }
         } else {
           gateBox.classList.remove('is-css-hidden');
           gateBox.classList.add('is-swallowed');
@@ -1337,13 +1426,16 @@
           if (gateLabelEl) gateLabelEl.textContent = '通行不可';
           // 未分離は親子ネスト状態のため、親(.wall)と子(.gate)の opacity を乗算して伝搬する
           if (!wallState.wallClosed && (wallOpStr !== '' || gateOpStr !== '')) {
-            const wOp = wallOpStr !== '' ? Math.max(0, Math.min(1, parseFloat(wallOpStr))) : 1;
-            const gOp = gateOpStr !== '' ? Math.max(0, Math.min(1, parseFloat(gateOpStr))) : 1;
-            if (!isNaN(wOp) && !isNaN(gOp)) {
-              gateBox.style.opacity = String(wOp * gOp);
+            const wOp = wallOpStr !== '' ? parseFloat(wallOpStr) : 1;
+            const gOp = gateOpStr !== '' ? parseFloat(gateOpStr) : 1;
+            if (Number.isFinite(wOp) && Number.isFinite(gOp)) {
+              gateBox.style.opacity = String(Math.max(0, Math.min(1, wOp)) * Math.max(0, Math.min(1, gOp)));
             }
           } else if (gateOpStr !== '') {
-            gateBox.style.opacity = gateOpStr;
+            const gOpLocked = parseFloat(gateOpStr);
+            if (Number.isFinite(gOpLocked)) {
+              gateBox.style.opacity = String(Math.max(0, Math.min(1, gOpLocked)));
+            }
           }
         }
       }
@@ -1357,21 +1449,21 @@
         redEl.style.cssText = '';
         redEl.style.backgroundColor = 'gray';
         const rDecl = extractCssForSelector(rawCss, '.lamp-red');
-        if (rDecl) redEl.style.cssText += ';' + rDecl;
+        if (rDecl) applySafeCssDeclarations(redEl, rDecl);
         redEl.style.boxShadow = isCssColorRed(redEl) ? '0 0 10px rgba(239, 68, 68, 0.95)' : 'none';
       }
       if (yellowEl) {
         yellowEl.style.cssText = '';
         yellowEl.style.backgroundColor = 'gray';
         const yDecl = extractCssForSelector(rawCss, '.lamp-yellow');
-        if (yDecl) yellowEl.style.cssText += ';' + yDecl;
+        if (yDecl) applySafeCssDeclarations(yellowEl, yDecl);
         yellowEl.style.boxShadow = isCssColorYellow(yellowEl) ? '0 0 10px rgba(250, 204, 21, 0.9)' : 'none';
       }
       if (blueEl) {
         blueEl.style.cssText = '';
         blueEl.style.backgroundColor = 'blue';
         const bDecl = extractCssForSelector(rawCss, '.lamp-blue');
-        if (bDecl) blueEl.style.cssText += ';' + bDecl;
+        if (bDecl) applySafeCssDeclarations(blueEl, bDecl);
         blueEl.style.boxShadow = isCssColorBlue(blueEl) ? '0 0 10px rgba(59, 130, 246, 0.95)' : 'none';
       }
     }
@@ -1910,7 +2002,7 @@
         arena.style.display = 'flex';
         arena.style.justifyContent = 'center';
         const decls = extractCssDeclarations(vals['arena:css'] || '');
-        if (decls) arena.style.cssText += ';' + decls;
+        if (decls) applySafeCssDeclarations(arena, decls);
         if (arenaPlayer) {
           const isFlexArena = global.getComputedStyle(arena).display === 'flex';
           arenaPlayer.style.margin = isFlexArena ? '0' : '0 auto';
@@ -1954,7 +2046,8 @@
         player.style.position = pStatic ? 'static' : 'relative';
         player.style.zIndex = pStatic ? 'auto' : String(playerZ);
         if (pOpMatch) {
-          player.style.opacity = String(Math.max(0, Math.min(1, parseFloat(pOpMatch[1]))));
+          const parsedOp = parseFloat(pOpMatch[1]);
+          player.style.opacity = Number.isFinite(parsedOp) ? String(Math.max(0, Math.min(1, parsedOp))) : '';
         } else {
           player.style.opacity = '';
         }
@@ -2270,9 +2363,12 @@
       score.className = 'ranking-score';
       score.textContent = item.score + '点';
 
+      const safeRankKey = ['s', 'a', 'b', 'c'].indexOf(String(item.rank || '').toLowerCase()) >= 0
+        ? String(item.rank).toLowerCase()
+        : 'c';
       const badge = document.createElement('span');
-      badge.className = 'ranking-badge rank-' + String(item.rank || 'c').toLowerCase();
-      badge.textContent = item.rank;
+      badge.className = 'ranking-badge rank-' + safeRankKey;
+      badge.textContent = safeRankKey.toUpperCase();
 
       const time = document.createElement('span');
       time.className = 'ranking-time';
@@ -2353,7 +2449,7 @@
   // イベント配線（すべて on() / safeCall() 経由で null 安全化）
   // ------------------------------------------------------------------
   function bindEvents() {
-    // btn-force-reload は index.html のインラインローダーで配線済み（重複防止）
+    // btn-force-reload は js/boot.js で配線済み（重複防止）
 
     // タイトル画面：難易度選択
     document.querySelectorAll('.diff-btn').forEach(function (btn) {

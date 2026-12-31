@@ -1,0 +1,166 @@
+name: "Security CI (Syntax / Static / SCA)"
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  static-security-and-syntax:
+    name: JS Syntax & Static Security Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Check JS syntax (node --check)
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' f; do
+            echo "Checking $f"
+            node --check "$f"
+          done < <(find js data -type f -name '*.js' -print0)
+
+      - name: Static security checks (dangerous APIs / CSP / inline script)
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+
+          let failed = false;
+          function fail(msg) {
+            console.error(`::error::${msg}`);
+            failed = true;
+          }
+
+          function walkJs(dir) {
+            if (!fs.existsSync(dir)) return [];
+            const out = [];
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) out.push(...walkJs(full));
+              else if (entry.name.endsWith('.js')) out.push(full);
+            }
+            return out;
+          }
+
+          const jsFiles = [...walkJs('js'), ...walkJs('data')];
+          const rules = [
+            { name: 'eval()', re: /\beval\s*\(/ },
+            { name: 'Function constructor', re: /\bFunction\s*\(/ },
+            { name: 'document.write/writeln()', re: /\bdocument\.writeln?\s*\(/ },
+            { name: 'insertAdjacentHTML()', re: /\binsertAdjacentHTML\s*\(/ },
+            { name: 'outerHTML assignment', re: /\bouterHTML\s*=/ },
+            { name: 'non-empty innerHTML assignment', re: /\binnerHTML\s*=(?!\s*(?:''|""|``)\s*(?:;|$))/ },
+            { name: 'style.cssText +=', re: /\.style\.cssText\s*\+=/ },
+            { name: 'non-empty style.cssText assignment', re: /\.style\.cssText\s*=(?!\s*(?:''|""|``)\s*(?:;|$))/ },
+            { name: 'string argument to setTimeout/setInterval', re: /\b(?:setTimeout|setInterval)\s*\(\s*['"`]/ }
+          ];
+
+          for (const file of jsFiles) {
+            const text = fs.readFileSync(file, 'utf8');
+            const lines = text.split(/\r?\n/);
+            lines.forEach((line, idx) => {
+              const trimmed = line.trim();
+              if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+              for (const rule of rules) {
+                if (rule.re.test(line)) {
+                  fail(`${file}:${idx + 1}: Forbidden pattern detected (${rule.name})`);
+                }
+              }
+            });
+          }
+
+          const rawHtml = fs.readFileSync('index.html', 'utf8');
+          const html = rawHtml.replace(/<!--[\s\S]*?-->/g, '');
+
+          const cspMatch = html.match(/<meta\b[^>]*http-equiv\s*=\s*["']Content-Security-Policy["'][^>]*>/i);
+          if (!cspMatch) {
+            fail('Missing Content-Security-Policy meta tag in index.html.');
+          } else {
+            const contentMatch = cspMatch[0].match(/content\s*=\s*["']([^"']+)["']/i);
+            const csp = contentMatch ? contentMatch[1] : '';
+            const scriptSrc = (csp.match(/script-src\s+([^;]+)/i) || [])[1] || '';
+            if (!scriptSrc) {
+              fail('CSP is missing explicit script-src directive.');
+            } else if (/unsafe-inline|unsafe-eval/i.test(scriptSrc)) {
+              fail(`CSP script-src must not allow unsafe-inline/unsafe-eval: ${scriptSrc}`);
+            }
+          }
+
+          const scriptTags = html.match(/<script\b[^>]*>/gi) || [];
+          const inlineScripts = scriptTags.filter(
+            (tag) => !/\s+src\s*=\s*(?:"[^"]+"|'[^']+'|[^\s>"']+)/i.test(tag)
+          );
+          if (inlineScripts.length > 0) {
+            fail(`Inline <script> tag detected in index.html: ${inlineScripts.join(', ')}`);
+          }
+
+          if (failed) process.exit(1);
+          console.log(`Static security checks passed (${jsFiles.length} JS files + index.html).`);
+          NODE
+
+  trivy-sca-scan:
+    name: Trivy FS Scan (vuln / secret / misconfig)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy vulnerability, secret & misconfig scanner
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          scanners: "vuln,secret,misconfig"
+          severity: "CRITICAL,HIGH"
+          format: "sarif"
+          output: "trivy-results.sarif"
+          exit-code: "1"
+
+      - name: Upload Trivy scan results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        if: ${{ !cancelled() && hashFiles('trivy-results.sarif') != '' }}
+        with:
+          sarif_file: "trivy-results.sarif"
+
+  dependency-review:
+    name: Dependency Review (PR SCA)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Dependency Review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
