@@ -1,6 +1,7 @@
 /**
- * CodeQuest（仮） v0.19
- * セキュリティ強化（CSP準拠・CSS許可リストサニタイザ・localStorage検証強化）
+ * CodeQuest（仮） v0.20
+ * セキュリティ強化（CSP準拠・CSS許可リストサニタイザ・localStorage検証強化・CodeQL 0件化）
+ * 各関数には初学者向けの解説コメント（何のために・どう動くか）を記載している。
  * （1F 岩→鍵 / 2F 空白橋→文字サイズ / 3F passage.html閉じタグ忘れ / 4F 壊れた信号機 / 5F ボス）
  * パズル反映回数制限（Normal/Hard は「反映する」3回まで／超過HP-1、Easy は即時反映＆無限）
  */
@@ -58,14 +59,71 @@
     return arr;
   }
 
+  /**
+   * 【セキュリティ対策】CSSコメント（/* ... *\/）を変化がなくなるまで繰り返し除去する。
+   * ※ JSDoc 内の `*\/` は、このコメント自体が途中で閉じられたと誤認されるのを防ぐエスケープ。
+   * なぜループが必要か？
+   *   1回だけの .replace() だと、`//*x*/*a*\/` のような細工文字列で
+   *   1パス目に `/*a*\/` が再構成されて残る恐れがある（CodeQL: incomplete-multi-character-sanitization）。
+   *   そのため do...while で「前後の文字列が完全に同じになる」まで繰り返す。
+   */
+  function stripCssComments(code) {
+    let current = String(code || '');
+    let previous;
+    do {
+      previous = current;
+      current = current.replace(/\/\*[\s\S]*?\*\//g, '');
+    } while (current !== previous);
+    return current;
+  }
+
+  /**
+   * 【セキュリティ対策】HTMLコメント（<!-- ... -->）を変化がなくなるまで繰り返し除去する。
+   * 例: `<<!--x-->!--y-->` を1回置換すると外側の `<!--y-->` が新しく組み上がって残るため、
+   * 置換結果が安定するまで do...while で再置換する（2パス目で `''` になる）。
+   * ※ 単独の不完全な `<!--` / `-->` / `<!-->` は残り得るが、描画は textContent のみのため無害。
+   */
+  function stripHtmlComments(code) {
+    let current = String(code || '');
+    let previous;
+    do {
+      previous = current;
+      current = current.replace(/<!--[\s\S]*?-->/g, '');
+    } while (current !== previous);
+    return current;
+  }
+
+  /**
+   * 【セキュリティ対策】HTMLタグ（<...>）を変化がなくなるまで繰り返し除去し、
+   * 最後に残った孤立した `<` `>` も取り除いて純粋なテキストだけにする。
+   */
+  function stripHtmlTags(code) {
+    let current = String(code || '');
+    let previous;
+    do {
+      previous = current;
+      current = current.replace(/<[^>]*>/g, '');
+    } while (current !== previous);
+    return current.replace(/[<>]/g, '');
+  }
+
+  /**
+   * CSSテキストから最初の `{ ... }` ブロックの中身（宣言リスト）を取り出す。
+   * ブロックが無い場合はそのまま返す（Hardモードで宣言だけ書いた場合にも対応）。
+   */
   function extractCssDeclarations(code) {
-    const noComments = String(code || '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const noComments = stripCssComments(code);
     const braceMatch = noComments.match(/\{([^}]*)\}/);
     return (braceMatch ? braceMatch[1] : noComments).trim();
   }
 
+  /**
+   * 複数セレクタを含むCSS（例: `.lamp-red { ... } .lamp-blue { ... }`）から、
+   * 指定セレクタ（例: `.lamp-red`）に一致する全ブロックの宣言を順番に結合して返す。
+   * 複数ブロックある場合に後勝ちで反映させるための仕組み。
+   */
   function extractCssForSelector(code, selector) {
-    const noComments = String(code || '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const noComments = stripCssComments(code);
     const target = String(selector || '').trim().toLowerCase();
     const blockRe = /([^{}]+)\{([^}]*)\}/g;
     const chunks = [];
@@ -81,6 +139,12 @@
     return chunks.join(';');
   }
 
+  /**
+   * 【セキュリティ対策：許可リスト（Allowlist）】
+   * プレイヤーがCSS自由入力（Hardモード）やコードの貼付（NormalモードのCtrl+V等）で指定できる
+   * 安全なCSSプロパティの一覧。ここに無いプロパティは無視される。
+   * Object.freeze() で実行中の誤変更を防ぐ。
+   */
   const SAFE_CSS_PROPS = Object.freeze({
     display: true,
     opacity: true,
@@ -137,11 +201,23 @@
     cursor: true
   });
 
+  /**
+   * 【セキュリティ対策：危険なCSS値の拒否リスト】
+   * - `\`            : CSSエスケープ（例: \75 rl()）による検査すり抜け対策
+   * - `url(` 等      : 外部サーバーへの画像読込を悪用した情報送信（Exfiltration）対策
+   * - `expression(`  : 古いブラウザ向けのスクリプト実行構文対策
+   * - `@import` 等   : 外部CSS読込や疑似プロトコル実行対策
+   */
   const UNSAFE_CSS_VALUE_RE = /\\|url\s*\(|image-set\s*\(|cross-fade\s*\(|element\s*\(|expression\s*\(|src\s*\(|paint\s*\(|@import|javascript:|vbscript:/i;
 
+  /**
+   * 【セキュリティ対策】ユーザー入力CSSを検証しながら1プロパティずつ安全に適用する。
+   * 生の `el.style.cssText += ...` を使わず、`setProperty()` と許可リストを通すことで、
+   * 外部通信（url()）や画面乗っ取り（position: fixed）を防ぐ。
+   */
   function applySafeCssDeclarations(el, declStr) {
     if (!el || !declStr) return;
-    const clean = String(declStr).replace(/\/\*[\s\S]*?\*\//g, '');
+    const clean = stripCssComments(declStr);
     const parts = clean.split(';');
     for (let i = 0; i < parts.length; i++) {
       const item = parts[i].trim();
@@ -149,19 +225,26 @@
       const colonIdx = item.indexOf(':');
       if (colonIdx <= 0) continue;
       const prop = item.slice(0, colonIdx).trim().toLowerCase();
+      // 許可リストに含まれないプロパティは適用しない（hasOwnPropertyでprototype衝突も回避）
       if (!Object.prototype.hasOwnProperty.call(SAFE_CSS_PROPS, prop)) continue;
+      // 末尾の !important は取り除き、ゲーム側の制御を破壊されないようにする
       const val = item
         .slice(colonIdx + 1)
         .replace(/\s*!important\s*$/i, '')
         .trim();
       if (!val || UNSAFE_CSS_VALUE_RE.test(val)) continue;
+      // position: fixed / sticky はステージ外へ飛び出して画面を覆えるため拒否する
       if (prop === 'position' && !/^(static|relative|absolute)$/i.test(val)) continue;
       el.style.setProperty(prop, val);
     }
   }
 
+  /**
+   * CSS宣言文字列の中から、指定プロパティの「最後（後勝ち）の値」を取得する。
+   * propName に正規表現の特殊文字が含まれても安全に扱うためエスケープを行う。
+   */
   function extractLastCssValue(declStr, propName) {
-    const clean = String(declStr || '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const clean = stripCssComments(declStr);
     const escapedProp = String(propName || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const re = new RegExp('(?:^|[\\s;])' + escapedProp + '\\s*:\\s*([^;]+)', 'gi');
     let m;
@@ -172,17 +255,19 @@
     return last;
   }
 
+  /** HTML文字列の <img> タグから src 属性の値を取り出す（CodeQL対策でループ除去を使用） */
   function extractImgSrc(code) {
-    const noComments = String(code || '').replace(/<!--[\s\S]*?-->/g, '');
+    const noComments = stripHtmlComments(code);
     const m = noComments.match(/<img\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]+)["']?/i);
     return m ? m[1].trim() : '';
   }
 
+  /** HTML文字列からタグとコメントを除いた中身テキストを安全に取り出す */
   function extractInnerText(code, fallback) {
-    const noComments = String(code || '').replace(/<!--[\s\S]*?-->/g, '').trim();
+    const noComments = stripHtmlComments(code).trim();
     const m = noComments.match(/>([^<]*)</);
     if (m && m[1].trim()) return m[1].trim();
-    const stripped = noComments.replace(/<[^>]*>/g, '').trim();
+    const stripped = stripHtmlTags(noComments).trim();
     return stripped || fallback;
   }
 
@@ -224,8 +309,13 @@
     return /^[ー\-－―─━=＝_＿]+$/.test(trimmed);
   }
 
+  /**
+   * プレイヤー入力HTMLの先頭タグ名・属性・内部テキストを解析する。
+   * attrs に Object.create(null) を使うのは、`__proto__` や `constructor` など
+   * Object.prototype 由来のプロパティ名と衝突するのを防ぐため（Prototype Pollution対策）。
+   */
   function parseHtmlTag(code) {
-    const cleaned = String(code || '').replace(/<!--[\s\S]*?-->/g, '').trim();
+    const cleaned = stripHtmlComments(code).trim();
     const tagMatch = cleaned.match(/<([a-zA-Z0-9-]+)([^>]*?)(\/?)>/);
     const result = {
       tag: '',
@@ -305,8 +395,14 @@
     return raw.split(/\s+/).indexOf(className) >= 0;
   }
 
+  /**
+   * 3F（passage.html）のHTMLを先頭から走査し、
+   * `.wall` と `.gate` の開始タグ・閉じタグが正しく対応しているか判定する。
+   * - wallClosed: `.gate` より前に `.wall` が同じタグ名で閉じられているか
+   * - gateClosed: `.gate` 自身も正しく閉じられているか
+   */
   function evaluateUnclosedWallHtml(htmlCode) {
-    const cleaned = String(htmlCode || '').replace(/<!--[\s\S]*?-->/g, '');
+    const cleaned = stripHtmlComments(htmlCode);
     const tokenRe = /<(\/?)([a-zA-Z0-9-]+)([^>]*?)(\/?)>/g;
     let wallFound = false;
     let wallTag = 'div';

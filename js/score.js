@@ -16,7 +16,7 @@
    * - クリア基本点: 40点（ゲームオーバー時は到達階層に応じた部分点）
    * - 残りHPボーナス: 最大30点
    * - クリアタイムボーナス: 最大20点（90秒以内満点、300秒で0点）
-   * - ボーナス点: 最大10点（チャレンジ達成 +4/回・ノーミス加点等、上限10）
+   * - ボーナス点: 最大10点（チャレンジ達成 +3/回・上限6、ノーミス +4 / ミス1〜2回 +2）
    */
   function calculateScore(params) {
     const cleared = !!params.cleared;
@@ -89,15 +89,21 @@
         const list = raw ? JSON.parse(raw) : [];
         if (!Array.isArray(list)) return [];
         const allowedRanks = ['S', 'A', 'B', 'C'];
+        // localStorage は利用者が DevTools 等から自由に書き換えられる「信頼できない入力」。
+        // 読み戻し時に全フィールドの型・長さ・範囲を検証し、不正データを除外／正規化する。
         return list
           .filter(function (item) {
             return item && typeof item === 'object' && !Array.isArray(item);
           })
           .map(function (item) {
+            // 文字列型のみ許可し、1〜12文字の範囲へ切り詰める（空なら後段の filter で除外）
             const nickname = typeof item.nickname === 'string' ? item.nickname.trim().slice(0, 12) : '';
+            // スコアは有限数のみ受け付け、0〜100点に丸めてクランプする
             const rawScore = Number(item.score);
             const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
+            // 許可リスト外のランクはクラスインジェクション防止のためスコアから再計算する
             const rank = allowedRanks.indexOf(item.rank) >= 0 ? item.rank : getRank(score);
+            // null や '' は Number() で 0（最速）に化けるため、明示的に除外してから有限数検証する
             const rawTime = Number(item.clearTimeSec);
             const hasValidTime =
               item.clearTimeSec !== null &&
@@ -143,13 +149,18 @@
 
       const rawHp = Number(entry.hpLeft);
       const rawTime = Number(entry.clearTimeSec);
+      const hasValidTime =
+        entry.clearTimeSec !== null &&
+        entry.clearTimeSec !== '' &&
+        entry.clearTimeSec !== undefined &&
+        Number.isFinite(rawTime);
       const record = {
         id: 'local-' + Date.now(),
         nickname: nickname,
         score: safeScore,
         rank: safeRank,
         hpLeft: Number.isFinite(rawHp) ? Math.max(0, Math.min(10, Math.round(rawHp))) : 0,
-        clearTimeSec: Number.isFinite(rawTime) ? Math.max(0, Math.min(99999, Math.round(rawTime))) : 9999,
+        clearTimeSec: hasValidTime ? Math.max(0, Math.min(99999, Math.round(rawTime))) : 9999,
         cleared: !!entry.cleared,
         createdAt: new Date().toISOString()
       };

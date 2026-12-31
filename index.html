@@ -5,8 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
+  <!-- キャッシュ残り防止（毎回最新を表示するためのブラウザ向けヒント） -->
   <meta http-equiv="Expires" content="0">
+  <!--
+    CSP（Content Security Policy）：ブラウザ層での多層防御
+    - default-src 'self'   : 原則として同一オリジン（このサイト自身）のみ許可
+    - script-src 'self'    : インラインスクリプトや外部JS実行を禁止（XSS対策）
+    - style-src 'unsafe-inline': style属性等の互換用に許可（setProperty等のCSSOM操作は原則対象外）
+    - img-src 'self' data: : 同一オリジン画像とdata URIのみ許可
+    - connect-src 'none'   : 外部への fetch/XHR 通信を完全禁止（情報送信対策）
+    - object-src 'none'    : Flash 等のプラグイン読込を禁止
+    - base-uri/form-action : <base>改ざんやフォーム送信先乗っ取りを防止
+  -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <!-- 外部遷移時に現在URL（Referer）を送信しない -->
   <meta name="referrer" content="no-referrer">
   <title>CodeQuest（仮）— HTML &amp; CSS パズル学習ゲーム</title>
   <link id="app-stylesheet" rel="stylesheet" href="css/style.css">
@@ -34,7 +46,7 @@
     <!-- 1. タイトル画面 -->
     <section id="screen-title" class="screen screen-title">
       <div class="title-card">
-        <div class="title-badge">PROTOTYPE v0.19</div>
+        <div class="title-badge">PROTOTYPE v0.20</div>
         <h1 class="title-logo">Code<span class="accent">Quest</span></h1>
         <p class="title-sub">HTML &amp; CSS パズルゲーム</p>
 

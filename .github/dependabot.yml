@@ -1,3 +1,5 @@
+# Dependabot（無料 SCA / サプライチェーン更新自動化）
+# GitHub Actions で参照している外部 Action の更新・脆弱性修正 PR を毎週自動作成する。
 version: 2
 updates:
   - package-ecosystem: "github-actions"

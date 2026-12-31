@@ -87,7 +87,13 @@ jobs:
           }
 
           const rawHtml = fs.readFileSync('index.html', 'utf8');
-          const html = rawHtml.replace(/<!--[\s\S]*?-->/g, '');
+          // 1回置換だと細工コメントが残る可能性があるため、変化が止まるまでループ除去する
+          let html = rawHtml;
+          let prevHtml;
+          do {
+            prevHtml = html;
+            html = html.replace(/<!--[\s\S]*?-->/g, '');
+          } while (html !== prevHtml);
 
           const cspMatch = html.match(/<meta\b[^>]*http-equiv\s*=\s*["']Content-Security-Policy["'][^>]*>/i);
           if (!cspMatch) {

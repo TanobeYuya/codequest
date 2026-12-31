@@ -28,10 +28,15 @@ HTML & CSS の基礎（自己紹介 LP 作成済み程度）を学んだ方向�
 
 ```text
 .
-├── index.html          # エントリポイント（キャッシュ対策ローダー付き）
+├── AGENTS.md           # AIエージェント向けレビュー必須ルール（QA＋セキュリティ）
+├── .github/
+│   ├── dependabot.yml  # GitHub Actions 週次更新 PR（無料 SCA）
+│   └── workflows/      # CodeQL（SAST）・Security CI（構文/静的/Trivy/PRレビュー）
+├── index.html          # エントリポイント（CSP・Referrer-Policy 設定済み）
 ├── css/
 │   └── style.css       # 全画面・ステージ・スマホレスポンシブスタイル
 ├── js/
+│   ├── boot.js         # 外部ブートローダー（CSP準拠・キャッシュ対策）
 │   ├── assets.js       # オブジェクト見た目定義（後から画像差し替え可能）
 │   ├── score.js        # スコア計算・ランキング保存リポジトリ
 │   ├── inspector.js    # パズル・ボス戦共通の右側インスペクタUI
@@ -41,8 +46,17 @@ HTML & CSS の基礎（自己紹介 LP 作成済み程度）を学んだ方向�
 │   └── boss.js         # 5F ボス戦 3 フェーズ定義データ
 └── docs/
     ├── ideas.md        # カリキュラム案・ギミックアイデア集
-    └── bug-log.md      # 過去不具合の原因と再発防止チェックリスト
+    ├── bug-log.md      # 過去不具合の原因と再発防止チェックリスト
+    └── study/          # 技術・言語別の学習用教材（HTML/CSS/JS/Security/CI）
 ```
+
+## 学習用教材（`docs/study/`）
+
+実装内容そのものを初学者が後から読み返せるよう、技術・言語別にまとめています。
+
+- [教材インデックス（全体構成）](docs/study/00-index.md)
+- [01. HTML 編](docs/study/01-html.md) / [02. CSS 編](docs/study/02-css.md) / [03. JavaScript 編](docs/study/03-javascript.md)
+- [04. Web セキュリティ編](docs/study/04-security.md) / [05. GitHub・CI/CD・SCA/SAST 編](docs/study/05-github-ci-sca.md)
 
 ## ローカル実行方法
 

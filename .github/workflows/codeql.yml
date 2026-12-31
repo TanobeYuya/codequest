@@ -1,5 +1,8 @@
+# CodeQL（GitHub 公式の無料 SAST：静的アプリケーションセキュリティテスト）
+# JavaScript コードをデータフロー単位で解析し、サニタイズ漏れ等の脆弱性候補を検出する。
 name: "CodeQL"
 
+# main ブランチへの push / PR、および毎週月曜 02:30 UTC（日本時間 11:30）に定期実行
 on:
   push:
     branches: ["main"]
@@ -8,6 +11,7 @@ on:
   schedule:
     - cron: "30 2 * * 1"
 
+# ワークフロー全体のデフォルト権限を最小限（読み取りのみ）に絞る
 permissions:
   contents: read
 
@@ -16,12 +20,15 @@ jobs:
     name: Analyze (javascript-typescript)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # このジョブで結果アップロードに必要な security-events: write のみ追加付与
     permissions:
       actions: read
       contents: read
       security-events: write
 
     steps:
+      # 40桁フルコミットSHAで固定し、タグ差し替え型のサプライチェーン攻撃を防ぐ
+      # persist-credentials: false でチェックアウト後の認証情報をジョブ内に残さない
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
