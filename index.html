@@ -20,7 +20,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <!-- 外部遷移時に現在URL（Referer）を送信しない -->
   <meta name="referrer" content="no-referrer">
-  <title>CodeQuest（仮）— HTML &amp; CSS パズル学習ゲーム</title>
+  <title>CodeQuest（仮）— HTML / CSS / Bootstrap パズル学習ゲーム</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='16' font-weight='bold' fill='white' font-family='sans-serif'%3ECQ%3C/text%3E%3C/svg%3E">
   <link id="app-stylesheet" rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -31,11 +32,12 @@
       <button id="btn-force-reload" class="runtime-alert-btn" type="button">強制再読み込み</button>
     </div>
 
-    <!-- 共通ヘッダー（タイトル以外で表示） -->
+    <!-- 共通ヘッダー（タイトル・アチーブメント・ランキング以外で表示） -->
     <header id="game-header" class="game-header hidden">
       <button id="btn-home" class="btn-icon" type="button" aria-label="タイトルへ戻る">←</button>
       <div class="header-status">
-        <span id="hud-floor" class="hud-chip">1F / 5F</span>
+        <span id="hud-course" class="hud-chip hud-course">1周目 HTML/CSS</span>
+        <span id="hud-floor" class="hud-chip">1F / 10F</span>
         <span id="hud-diff" class="hud-chip hud-diff">Normal</span>
         <span id="hud-hp" class="hud-chip hud-hp" aria-label="残りHP">HP ●●●</span>
         <span id="hud-time" class="hud-chip hud-time">00:00</span>
@@ -46,10 +48,29 @@
     <!-- 1. タイトル画面 -->
     <section id="screen-title" class="screen screen-title">
       <div class="title-card">
-        <div class="title-badge">PROTOTYPE v0.20</div>
+        <div class="title-badge">PROTOTYPE v0.21</div>
         <h1 class="title-logo">Code<span class="accent">Quest</span></h1>
-        <p class="title-sub">HTML &amp; CSS パズルゲーム</p>
+        <p class="title-sub">HTML / CSS / Bootstrap 視覚連動パズル（全10階層・ランダム出題）</p>
 
+        <!-- 周回コース選択 -->
+        <div class="course-picker" role="group" aria-label="コース選択">
+          <div class="diff-label">Choose Course</div>
+          <div class="course-grid">
+            <button type="button" id="btn-course-htmlcss" class="course-btn is-active" data-course="htmlcss">
+              <span class="course-kicker">1周目</span>
+              <strong>HTML &amp; CSS</strong>
+              <span class="course-meta">パズル9問＋ボス1戦</span>
+            </button>
+            <button type="button" id="btn-course-bootstrap" class="course-btn is-locked" data-course="bootstrap">
+              <span class="course-kicker" id="bs-course-kicker">2周目 🔒</span>
+              <strong>Bootstrap 5</strong>
+              <span class="course-meta" id="bs-course-meta">1周目クリアで解放</span>
+            </button>
+          </div>
+          <p id="title-course-note" class="title-course-note">初回プレイ時は 1F がチュートリアル固定になります。</p>
+        </div>
+
+        <!-- 難易度選択 -->
         <div class="difficulty-picker" role="group" aria-label="Choose Difficulty">
           <div class="diff-label">Choose Difficulty</div>
           <div class="diff-grid">
@@ -69,7 +90,9 @@
 
         <div class="title-actions">
           <button id="btn-start" class="btn btn-primary btn-lg" type="button">ゲームスタート</button>
+          <button id="btn-open-achievements" class="btn btn-accent" type="button">🏆 アチーブメント <span id="title-ach-badge" class="btn-badge">0/98</span></button>
           <button id="btn-open-ranking" class="btn btn-secondary" type="button">ランキング</button>
+          <button id="btn-play-tutorial" class="btn btn-secondary btn-sm-util" type="button">🔰 チュートリアル</button>
         </div>
       </div>
     </section>
@@ -111,13 +134,13 @@
       </div>
     </section>
 
-    <!-- 3. 最終ボス戦画面（5F） -->
+    <!-- 3. 最終ボス戦画面（10F） -->
     <section id="screen-boss" class="screen screen-stage hidden">
       <div class="stage-layout">
         <div class="stage-pane boss-stage-pane">
           <div class="pane-bar pane-bar-boss">
             <div class="boss-status-wrap">
-              <span class="boss-name">BUG DRAGON（仮）</span>
+              <span id="boss-name" class="boss-name">BUG DRAGON</span>
               <span id="boss-hp" class="boss-hp">HP ■■■</span>
             </div>
             <label class="timer-toggle">
@@ -139,7 +162,7 @@
           <div id="boss-viewport" class="stage-viewport boss-viewport"></div>
           <div class="controls-bar boss-controls-bar">
             <div class="controls-guide">
-              クリックでオブジェクト選択
+              クリックでオブジェクト選択（最大3解法をアチーブメント記録）
             </div>
           </div>
           <div id="boss-feedback" class="stage-feedback" role="status" aria-live="polite"></div>
@@ -156,12 +179,22 @@
         <div id="result-kicker" class="floor-kicker">CLEAR!</div>
         <h2 id="result-title" class="section-title">クリアおめでとう！</h2>
 
+        <div id="result-unlock-banner" class="unlock-banner hidden">
+          🎉 2周目「Bootstrap 5 編」が解放されました！タイトル画面から挑戦できます！
+        </div>
+
         <div class="result-score-box">
           <div id="result-rank" class="result-rank rank-s">S</div>
           <div class="result-score-detail">
             <div class="score-big"><span id="result-score">95</span><small> / 100点</small></div>
             <div id="result-breakdown" class="score-breakdown"></div>
           </div>
+        </div>
+
+        <!-- 今回のランで記録された解法サマリー -->
+        <div id="result-solutions-wrap" class="result-solutions-wrap hidden">
+          <h3 class="ranking-title">🏆 今回クリアした解法ログ</h3>
+          <ul id="result-solutions-list" class="result-solutions-list"></ul>
         </div>
 
         <form id="ranking-form" class="ranking-form">
@@ -181,6 +214,7 @@
 
         <div class="result-actions">
           <button id="btn-retry" class="btn btn-primary btn-lg" type="button">もう一度遊ぶ</button>
+          <button id="btn-result-achievements" class="btn btn-accent" type="button">🏆 アチーブメント</button>
           <button id="btn-result-home" class="btn btn-secondary" type="button">タイトルへ</button>
         </div>
       </div>
@@ -195,6 +229,38 @@
         <ol id="ranking-only-list" class="ranking-list"></ol>
         <div class="result-actions">
           <button id="btn-ranking-back" class="btn btn-secondary" type="button">タイトルへ戻る</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. アチーブメント画面（各ステージ最大3解法の発見コレクション） -->
+    <section id="screen-achievements" class="screen hidden">
+      <div class="result-card ach-card">
+        <div class="floor-kicker">ACHIEVEMENTS</div>
+        <h2 class="section-title">🏆 解法アチーブメント</h2>
+        <p class="ranking-sub">各ステージには最大3つの解法があります。別ルートでクリアするとコレクションが埋まります！</p>
+
+        <div class="ach-summary-box">
+          <div class="ach-summary-top">
+            <strong id="ach-summary-count">発見済み解法：0 / 0（0%）</strong>
+            <span id="ach-summary-clears" class="ach-clear-meta">1周目クリア 0回 / 2周目クリア 0回</span>
+          </div>
+          <div class="ach-progress-bg">
+            <div id="ach-progress-bar" class="ach-progress-bar"></div>
+          </div>
+        </div>
+
+        <div class="ach-filter-bar" role="tablist" aria-label="コース絞り込み">
+          <button type="button" class="ach-filter-btn is-active" data-filter="all">すべて</button>
+          <button type="button" class="ach-filter-btn" data-filter="tutorial">チュートリアル</button>
+          <button type="button" class="ach-filter-btn" data-filter="htmlcss">1周目 HTML/CSS</button>
+          <button type="button" class="ach-filter-btn" data-filter="bootstrap">2周目 Bootstrap</button>
+        </div>
+
+        <div id="ach-stage-list" class="ach-stage-list"></div>
+
+        <div class="result-actions">
+          <button id="btn-ach-back" class="btn btn-secondary" type="button">タイトルへ戻る</button>
         </div>
       </div>
     </section>
