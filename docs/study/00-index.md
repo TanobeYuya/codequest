@@ -10,9 +10,10 @@ flowchart TD
     HTML --> Boot["js/boot.js (外部ブートローダー)"]
     Boot --> CSS["css/style.css (CSS3 / レイアウト / アニメーション)"]
     Boot --> Assets["js/assets.js (見た目定義)"]
-    Boot --> Score["js/score.js (スコア計算 / localStorage)"]
-    Boot --> Puzzles["data/puzzles.js (1F〜4Fデータ)"]
-    Boot --> Boss["data/boss.js (5Fボスデータ)"]
+    Boot --> Score["js/score.js (スコア計算 / 進捗保存)"]
+    Boot --> Puzzles["data/puzzles.js (1F〜4F基礎)"]
+    Boot --> PuzzlesEx["data/puzzles-extra.js (5F〜15F応用・実務)"]
+    Boot --> Boss["data/boss.js (16Fボス5フェーズ)"]
     Boot --> Inspector["js/inspector.js (共通エディタUI)"]
     Boot --> Main["js/main.js (進行 / 当たり判定 / サニタイザ)"]
 

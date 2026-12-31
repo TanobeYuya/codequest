@@ -53,8 +53,7 @@
   }
 
   function normalizePastedToken(rawText) {
-    const bounded = String(rawText || '').slice(0, 500);
-    const lines = bounded.split(/\r?\n/);
+    const lines = String(rawText || '').split(/\r?\n/);
     let line = '';
     for (let i = 0; i < lines.length; i++) {
       const trimmed = lines[i].trim();
@@ -68,11 +67,7 @@
     if (/^[a-zA-Z_:][a-zA-Z0-9_.:-]*\s*=/.test(line)) {
       line = line.replace(/^[a-zA-Z_:][a-zA-Z0-9_.:-]*\s*=\s*/, '');
     }
-    let start = 0;
-    while (start < line.length && (line[start] === '"' || line[start] === "'")) start += 1;
-    let end = line.length;
-    while (end > start && (line[end - 1] === '"' || line[end - 1] === "'" || line[end - 1] === ';')) end -= 1;
-    line = line.slice(start, end).trim();
+    line = line.replace(/^["']+/, '').replace(/["';]+$/, '').replace(/^["']+/, '').trim();
     if (line.length > 60) line = line.slice(0, 60);
     return line;
   }
@@ -452,19 +447,15 @@
       chipsGridEl.innerHTML = '';
 
       const key = objId + ':' + tab.key;
-      const curCode = store && store.values ? store.values[key] : '';
       list.forEach(function (ch) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'code-chip' + (curCode === ch.code ? ' is-selected' : '');
+        btn.className = 'code-chip';
         btn.textContent = ch.label;
         btn.addEventListener('click', function () {
           if (lastCtx && lastCtx.isRunning) return;
           if (store && store.values) store.values[key] = ch.code;
           codeBoxEl.textContent = ch.code;
-          chipsGridEl.querySelectorAll('.code-chip').forEach(function (b) {
-            b.classList.toggle('is-selected', b === btn);
-          });
           if (typeof opts.onChange === 'function') opts.onChange(objId, tab.key, ch.code);
         });
         chipsGridEl.appendChild(btn);

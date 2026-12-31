@@ -30,9 +30,10 @@ HTML（HyperText Markup Language）は、**ページの構造と意味（何が�
 CodeQuest はページ遷移せず、**`hidden` クラスを付け替えるだけ**で画面を切り替えています。
 
 - `#screen-title`：タイトル＆難易度選択
-- `#screen-stage`：1F〜4F パズル画面
-- `#screen-boss`：5F ボス戦画面
-- `#screen-result`：クリア後のスコア・あだ名登録画面
+- `#screen-stage-select`：チャプター別ステージ選択＆クリア進捗表示（v0.21 追加）
+- `#screen-stage`：1F〜15F パズル画面
+- `#screen-boss`：16F 最終ボス戦画面（全 5 フェーズ）
+- `#screen-result`：クリア後のスコア・あだ名登録画面（途中開始時はランキング対象外）
 - `#screen-ranking-only`：ランキング専用画面
 
 **メリット**：画面が切り替わっても JavaScript の変数（HP・経過時間・スコア）が消えません。
@@ -64,5 +65,6 @@ HTML 側でも `maxlength="12"` を設定し、さらに JS 側（`js/score.js`�
 
 ## よくある落とし穴
 1. **閉じタグ忘れ**：`<div class="wall">` を閉じずに次の `<div class="gate">` を書くと、後ろの要素が壁の中に飲み込まれます（CodeQuest 3F のテーマそのもの）。
-2. **`<button disabled="false">` の罠**：HTML の論理属性は「存在しているだけで無効」になるため、有効化するには属性自体を削除します（CodeQuest 5F のテーマ）。
+2. **`<button disabled="false">` の罠**：HTML の論理属性は「存在しているだけで無効」になるため、有効化するには属性自体を削除します（CodeQuest 5F / 16F 最終フェーズのテーマ）。
 3. **画像タグの `src` とリンクの `href` の混同**：`<img>` は `src`、`<a>` は `href` です。
+4. **`<!-- ... -->` コメントアウトと `<input type="password">`**：HTML コメント内の要素は描画も当たり判定も消えます（6F）。`type="password"` は画面上で伏せ字になるだけで、HTML ソースの `value` 自体は平文で残ります（7F：実務でもパスワードを HTML に直書きしない教訓）。

@@ -13,8 +13,9 @@ JavaScript は、ブラウザ上で **ユーザー操作に反応し、ゲーム
 | `js/assets.js` | オブジェクトの見た目定義（今は仮 `■`。将来 `imgUrl` に画像を入れるだけで差替可） |
 | `js/score.js` | 100 点満点スコア計算・S/A/B/C 判定・`localStorage` 読み書き |
 | `js/inspector.js` | パズル画面とボス戦画面で**使い回す**右側コードエディタUIコンポーネント |
-| `data/puzzles.js` | 1F〜4F の設問データ（ロジックと分離して編集しやすくしている） |
-| `data/boss.js` | 5F ボス戦 3 フェーズの設問データと勝敗判定 `evaluate()` |
+| `data/puzzles.js` | 1F〜4F 基礎パズルの設問データ（ロジックと分離して編集しやすくしている） |
+| `data/puzzles-extra.js` | 5F〜15F 応用・実務トラブルシューティングの設問データ（`Data.FLOORS.push(...)`） |
+| `data/boss.js` | 16F 最終ボス戦 5 フェーズの設問データと勝敗判定 `evaluate()` |
 | `js/main.js` | ゲーム進行・入力・移動ループ・当たり判定・演出・セキュリティ処理 |
 
 ---

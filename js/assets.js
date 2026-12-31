@@ -252,32 +252,59 @@
       imgUrl: null,
       alt: '壊れた画像'
     },
-    switchBtn: {
-      symbol: '◎',
-      label: '押',
-      color: '#1d4ed8',
-      bg: '#dbeafe',
-      border: '#2563eb',
+    switchOff: {
+      symbol: '□',
+      label: 'OFF',
+      color: '#475569',
+      bg: '#cbd5e1',
+      border: '#334155',
       imgUrl: null,
-      alt: 'スイッチ'
+      alt: '停止中のスイッチ'
     },
-    box: {
+    switchOn: {
       symbol: '■',
-      label: '箱',
-      color: '#9a3412',
-      bg: '#ffedd5',
-      border: '#ea580c',
+      label: 'ON',
+      color: '#065f46',
+      bg: '#a7f3d0',
+      border: '#059669',
       imgUrl: null,
-      alt: '木箱'
+      alt: '起動中のスイッチ'
     },
-    trap: {
-      symbol: '▲',
-      label: '棘',
+    laser: {
+      symbol: '━',
+      label: '光線',
       color: '#991b1b',
-      bg: '#fee2e2',
+      bg: '#fecaca',
       border: '#dc2626',
       imgUrl: null,
-      alt: 'トゲ罠'
+      alt: 'レーザー'
+    },
+    terminal: {
+      symbol: '■',
+      label: '端末',
+      color: '#1e3a8a',
+      bg: '#bfdbfe',
+      border: '#1d4ed8',
+      imgUrl: null,
+      alt: '暗証端末'
+    },
+    vault: {
+      symbol: '■',
+      label: '金庫',
+      color: '#78350f',
+      bg: '#fde68a',
+      border: '#b45309',
+      imgUrl: null,
+      alt: '金庫扉'
+    },
+    spike: {
+      symbol: '▲',
+      label: '棘',
+      color: '#7f1d1d',
+      bg: '#fee2e2',
+      border: '#b91c1c',
+      imgUrl: null,
+      alt: 'トゲ'
     },
     water: {
       symbol: '≈',
@@ -286,61 +313,43 @@
       bg: '#bae6fd',
       border: '#0284c7',
       imgUrl: null,
-      alt: '濁流'
+      alt: '溢れる水'
     },
     ladder: {
       symbol: '≡',
-      label: '梯',
+      label: '梯子',
       color: '#78350f',
-      bg: '#fde68a',
-      border: '#b45309',
+      bg: '#fed7aa',
+      border: '#c2410c',
       imgUrl: null,
       alt: 'ハシゴ'
     },
-    boulder: {
+    glass: {
+      symbol: '◇',
+      label: '呪膜',
+      color: '#5b21b6',
+      bg: 'rgba(139, 92, 246, 0.25)',
+      border: '#7c3aed',
+      imgUrl: null,
+      alt: '呪いの透明ガラス'
+    },
+    panel: {
       symbol: '■',
-      label: '岩',
-      color: '#334155',
-      bg: '#cbd5e1',
-      border: '#1e293b',
-      imgUrl: null,
-      alt: '大岩'
-    },
-    laser: {
-      symbol: '⚡',
-      label: '光',
-      color: '#b91c1c',
-      bg: '#fecaca',
-      border: '#ef4444',
-      imgUrl: null,
-      alt: 'レーザー'
-    },
-    lift: {
-      symbol: '▬',
-      label: '床',
+      label: '盤',
       color: '#0f766e',
       bg: '#ccfbf1',
       border: '#0d9488',
       imgUrl: null,
-      alt: 'リフト'
+      alt: '起動パネル'
     },
-    gate: {
-      symbol: '■',
-      label: '門',
-      color: '#6d28d9',
-      bg: '#ede9fe',
-      border: '#7c3aed',
+    mirror: {
+      symbol: '◈',
+      label: '鏡',
+      color: '#0e7490',
+      bg: '#cffafe',
+      border: '#06b6d4',
       imgUrl: null,
-      alt: 'ゲート'
-    },
-    bsBoss: {
-      symbol: '■',
-      label: 'BS5',
-      color: '#5b21b6',
-      bg: '#ddd6fe',
-      border: '#4c1d95',
-      imgUrl: null,
-      alt: 'BOOTSTRAP TITAN'
+      alt: '反射ミラー'
     }
   };
 
@@ -348,17 +357,15 @@
    * 定義から DOM 要素を生成するヘルパー
    */
   function createElement(key, opts) {
-    const def = Object.prototype.hasOwnProperty.call(DEFINITIONS, key)
-      ? DEFINITIONS[key]
-      : {
-          symbol: '■',
-          label: '?',
-          color: '#334155',
-          bg: '#e2e8f0',
-          border: '#64748b',
-          imgUrl: null,
-          alt: key
-        };
+    const def = DEFINITIONS[key] || {
+      symbol: '■',
+      label: '?',
+      color: '#334155',
+      bg: '#e2e8f0',
+      border: '#64748b',
+      imgUrl: null,
+      alt: key
+    };
     const options = opts || {};
     const el = document.createElement('div');
     el.className = 'game-obj obj-' + key + (options.extraClass ? ' ' + options.extraClass : '');
@@ -394,7 +401,7 @@
    * 既存要素の中身を別のアセットへ差し替える
    */
   function updateElement(el, key) {
-    const def = Object.prototype.hasOwnProperty.call(DEFINITIONS, key) ? DEFINITIONS[key] : null;
+    const def = DEFINITIONS[key];
     if (!el || !def) return;
     el.dataset.asset = key;
     el.innerHTML = '';
