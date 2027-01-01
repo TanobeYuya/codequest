@@ -30,10 +30,11 @@ HTML（HyperText Markup Language）は、**ページの構造と意味（何が�
 CodeQuest はページ遷移せず、**`hidden` クラスを付け替えるだけ**で画面を切り替えています。
 
 - `#screen-title`：タイトル＆コース・難易度選択
-- `#screen-stage`：1F〜9F パズル画面（初回 1F はチュートリアル固定、以後ランダム）
-- `#screen-boss`：10F 最終ボス戦画面（ランダム攻撃 2 種＋トドメ 1 戦）
+- `#screen-story`：Tech0 ビル 10F プロローグ画面（v0.23 追加）
+- `#screen-stage`：10F〜2F パズル画面（層別ランダム：基礎→応用→実務）
+- `#screen-boss`：1F 出口ロビー・Tech0 講師陣 最終実技画面（既存ボス戦を演出統合）
 - `#screen-achievements`：最大 3 解法のアチーブメント画面（コース別フィルタ付き）
-- `#screen-result`：クリア後のスコア・あだ名登録・解法ログ画面
+- `#screen-result`：脱出リザルト・講師コメント・あだ名登録・解法ログ画面
 - `#screen-ranking-only`：ランキング専用画面
 
 **メリット**：画面が切り替わっても JavaScript の変数（HP・経過時間・スコア）が消えません。

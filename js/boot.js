@@ -1,5 +1,5 @@
 /**
- * CodeQuest（仮）ブートローダー（v0.22）
+ * CodeQuest（仮）ブートローダー（v0.23）
  * --------------------------------------------------------------------
  * 【何のために外部ファイル化しているか】
  *   index.html に直接 <script>...</script>（インラインスクリプト）を書くと、
@@ -35,6 +35,7 @@
     'data/puzzles.js',
     'data/puzzles-bootstrap.js',
     'data/boss.js',
+    'data/story.js',
     'js/achievements.js',
     'js/inspector.js',
     'js/main.js'

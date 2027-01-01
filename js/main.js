@@ -1,10 +1,9 @@
 /**
- * CodeQuest（仮） v0.22
+ * CodeQuest（仮） v0.23
  * --------------------------------------------------------------------
- * - 基本構成：9パズル＋1ボス戦（全10階層）／挑戦ごとに問題プールからランダム抽選
- *   （1周目 HTML&CSS：パズル18問＋ボス5種 ／ 2周目 Bootstrap 5：パズル12問＋ボス4種）
- * - 初回プレイ：1F がチュートリアル固定＋2F〜9F ランダム8問＋10F ボス（計10階層）
- * - 周回システム：1周目 HTML & CSS（クリアで2周目 Bootstrap 5 解放）
+ * - シナリオ：Tech0 ビル 10F → 1F 脱出（1周目本館 HTML&CSS / 2周目別館 Bootstrap 5）
+ * - 構成：層別ランダム 9パズル（基礎10F〜8F → 応用7F〜5F → 実務4F〜2F）＋1F 講師陣最終実技
+ * - 初回プレイ：10F がチュートリアル固定＋9F〜8F 基礎2問＋応用3問＋実務3問＋1F 講師陣実技
  * - 解法アチーブメント：各ステージ最大3解法を記録し、アチーブメント画面で見返せる
  * - セキュリティ原則：CSP準拠、textContent のみで DOM 生成、CSS 許可リスト適用
  */
@@ -671,12 +670,67 @@
     objEls: {}
   };
 
+  const storyState = {
+    courseKey: 'htmlcss',
+    pages: [],
+    index: 0,
+    startAfter: false
+  };
+
   let puzzleInspector = null;
   let bossInspector = null;
 
   // ------------------------------------------------------------------
-  // ランダムコース生成（毎回9パズル抽選＋1ボス戦、初回は1Fチュートリアル固定）
+  // 層別ランダムコース生成（10F〜8F 基礎 → 7F〜5F 応用 → 4F〜2F 実務 → 1F 講師陣実技）
   // ------------------------------------------------------------------
+  const STAGE_TIERS = Object.assign(Object.create(null), {
+    htmlcss: {
+      1: ['hc-01-door-key', 'hc-03-unclosed-tag', 'hc-05-comment-trap', 'hc-06-button-gate', 'hc-13-password-vault'],
+      2: ['hc-02-bridge-size', 'hc-04-traffic-signal', 'hc-07-flex-switch', 'hc-08-overflow-flood', 'hc-09-gap-spikes', 'hc-14-nowrap-bridge', 'hc-17-border-box-floor'],
+      3: ['hc-10-zindex-key', 'hc-11-rotate-ladder', 'hc-12-round-boulder', 'hc-15-pointer-glass', 'hc-16-specificity-lock', 'hc-18-combo-debug']
+    },
+    bootstrap: {
+      1: ['bs-01-display-none', 'bs-04-signal-bg', 'bs-05-overflow-flood', 'bs-09-button-gate'],
+      2: ['bs-02-flex-switch', 'bs-03-grid-bridge', 'bs-06-gap-spikes', 'bs-10-nowrap-bridge'],
+      3: ['bs-07-zindex-key', 'bs-08-round-boulder', 'bs-11-align-lift', 'bs-12-order-path']
+    }
+  });
+
+  function pickTieredPuzzles(pool, courseKey, counts) {
+    const tiers = STAGE_TIERS[courseKey] || { 1: [], 2: [], 3: [] };
+    const picked = [];
+    const usedIds = Object.create(null);
+
+    function pickFrom(list, count) {
+      const shuffled = shuffleArray(list);
+      let taken = 0;
+      for (let i = 0; i < shuffled.length && taken < count; i++) {
+        const item = shuffled[i];
+        if (!item || usedIds[item.id]) continue;
+        usedIds[item.id] = true;
+        picked.push(item);
+        taken += 1;
+      }
+      return taken;
+    }
+
+    [1, 2, 3].forEach(function (tierNum, idx) {
+      const need = counts[idx] || 0;
+      if (need <= 0) return;
+      const ids = Array.isArray(tiers[tierNum]) ? tiers[tierNum] : [];
+      const tierPool = pool.filter(function (p) {
+        return p && ids.indexOf(p.id) >= 0;
+      });
+      const got = pickFrom(tierPool, need);
+      // もし Tier 定義に漏れ・不足があっても残りプールから安全に補完する
+      if (got < need) {
+        pickFrom(pool, need - got);
+      }
+    });
+
+    return picked;
+  }
+
   function buildCourseForRun(courseKey, tutorialOnly) {
     if (tutorialOnly && Data.TUTORIAL) {
       return [{ type: 'puzzle', floorData: Data.TUTORIAL }];
@@ -685,11 +739,9 @@
     const steps = [];
     if (courseKey === 'bootstrap') {
       const pool = Array.isArray(Data.BOOTSTRAP_PUZZLES) ? Data.BOOTSTRAP_PUZZLES : [];
-      shuffleArray(pool)
-        .slice(0, 9)
-        .forEach(function (p) {
-          steps.push({ type: 'puzzle', floorData: p });
-        });
+      pickTieredPuzzles(pool, 'bootstrap', [3, 3, 3]).forEach(function (p) {
+        steps.push({ type: 'puzzle', floorData: p });
+      });
       steps.push({ type: 'boss', courseKey: 'bootstrap' });
       return steps;
     }
@@ -698,17 +750,13 @@
     const needTutorialFirst = !!(Achievements && !Achievements.isTutorialCompleted() && Data.TUTORIAL);
     if (needTutorialFirst) {
       steps.push({ type: 'puzzle', floorData: Data.TUTORIAL });
-      shuffleArray(hcPool)
-        .slice(0, 8)
-        .forEach(function (p) {
-          steps.push({ type: 'puzzle', floorData: p });
-        });
+      pickTieredPuzzles(hcPool, 'htmlcss', [2, 3, 3]).forEach(function (p) {
+        steps.push({ type: 'puzzle', floorData: p });
+      });
     } else {
-      shuffleArray(hcPool)
-        .slice(0, 9)
-        .forEach(function (p) {
-          steps.push({ type: 'puzzle', floorData: p });
-        });
+      pickTieredPuzzles(hcPool, 'htmlcss', [3, 3, 3]).forEach(function (p) {
+        steps.push({ type: 'puzzle', floorData: p });
+      });
     }
     steps.push({ type: 'boss', courseKey: 'htmlcss' });
     return steps;
@@ -844,7 +892,13 @@
     }
     const floorChip = $('hud-floor');
     if (floorChip) {
-      floorChip.textContent = state.isTutorialOnly ? 'TUTORIAL' : floorNum + 'F / ' + totalFloors + 'F';
+      if (state.isTutorialOnly) {
+        floorChip.textContent = '10F チュートリアル';
+      } else {
+        // 10F から 1F 出口へ向かって降りていくカウントダウン表示
+        const descFloor = Math.max(1, totalFloors - state.floorIndex);
+        floorChip.textContent = descFloor === 1 ? '1F 出口' : '現在 ' + descFloor + 'F';
+      }
     }
     const diffChip = $('hud-diff');
     if (diffChip) diffChip.textContent = DIFF_LABELS[state.difficulty] || 'Normal';
@@ -869,6 +923,7 @@
     state.currentScreen = screenId;
     const screens = [
       'screen-title',
+      'screen-story',
       'screen-stage',
       'screen-boss',
       'screen-result',
@@ -933,15 +988,15 @@
       btnBs.classList.toggle('is-active', bsUnlocked && state.courseKey === 'bootstrap');
     }
     if (bsKicker) bsKicker.textContent = bsUnlocked ? '2周目 🔓 解放済' : '2周目 🔒';
-    if (bsMeta) bsMeta.textContent = bsUnlocked ? 'BS5 パズル9問＋ボス1戦' : '1周目クリアで解放';
+    if (bsMeta) bsMeta.textContent = bsUnlocked ? '別館 10F→2F＋1F 講師実技' : '1周目脱出で解放';
 
     if (noteEl) {
       if (state.courseKey === 'bootstrap') {
-        noteEl.textContent = '2周目 Bootstrap 5 編：12問プールから毎回ランダム9問＋専用ボス！';
+        noteEl.textContent = '2周目 別館 10F→1F：Bootstrap 5 を基礎から順に解いて脱出！';
       } else if (!tutDone) {
-        noteEl.textContent = '🔰 初回プレイ時は 1F がチュートリアル固定、2F〜9F がランダム出題になります。';
+        noteEl.textContent = '🔰 初回は本館 10F チュートリアルから開始し、1F の講師陣実技で脱出します。';
       } else {
-        noteEl.textContent = '挑戦ごとに18問プールからランダム9問＋ボスが出題されます（最大3解法を記録）。';
+        noteEl.textContent = '10F→2F を基礎から順に降り、1F の講師陣実技を突破して脱出！（最大3解法を記録）';
       }
     }
 
@@ -1075,6 +1130,65 @@
   }
 
   // ------------------------------------------------------------------
+  // シナリオ画面（Tech0 ビル 10F プロローグ）
+  // ------------------------------------------------------------------
+  function openStoryScreen(courseKey, startAfter) {
+    const storyData = Data.STORY && Data.STORY.intros ? Data.STORY.intros : {};
+    const key = courseKey === 'bootstrap' ? 'bootstrap' : 'htmlcss';
+    const pages = Array.isArray(storyData[key]) ? storyData[key] : [];
+    if (!pages.length) {
+      if (startAfter) startNewGame({ tutorialOnly: false, skipIntro: true });
+      else returnToTitle();
+      return;
+    }
+
+    storyState.courseKey = key;
+    storyState.pages = pages;
+    storyState.index = 0;
+    storyState.startAfter = !!startAfter;
+    renderStoryPage();
+    showScreen('screen-story');
+  }
+
+  function renderStoryPage() {
+    const page = storyState.pages[storyState.index];
+    if (!page) return;
+    const kickerEl = $('story-kicker');
+    if (kickerEl) kickerEl.textContent = storyState.courseKey === 'bootstrap' ? 'PROLOGUE / 別館' : 'PROLOGUE / 本館';
+    const badgeEl = $('story-floor-badge');
+    if (badgeEl) badgeEl.textContent = page.floorBadge || 'Tech0 ビル 10F';
+    const spEl = $('story-speaker');
+    if (spEl) spEl.textContent = page.speaker || '';
+    const txtEl = $('story-text');
+    if (txtEl) txtEl.textContent = page.text || '';
+    const progEl = $('story-progress');
+    if (progEl) progEl.textContent = (storyState.index + 1) + ' / ' + storyState.pages.length;
+    const nextBtn = $('btn-story-next');
+    if (nextBtn) {
+      const isLast = storyState.index >= storyState.pages.length - 1;
+      nextBtn.textContent = isLast ? (storyState.startAfter ? '10F から脱出開始！' : 'タイトルへ戻る') : '次へ';
+    }
+  }
+
+  function finishStory() {
+    if (Achievements) Achievements.markIntroSeen(storyState.courseKey);
+    if (storyState.startAfter) {
+      startNewGame({ tutorialOnly: false, skipIntro: true });
+    } else {
+      returnToTitle();
+    }
+  }
+
+  function nextStoryPage() {
+    if (storyState.index >= storyState.pages.length - 1) {
+      finishStory();
+      return;
+    }
+    storyState.index += 1;
+    renderStoryPage();
+  }
+
+  // ------------------------------------------------------------------
   // ゲーム開始・進行
   // ------------------------------------------------------------------
   function startNewGame(opts) {
@@ -1084,9 +1198,16 @@
     stopPuzzleLoop();
 
     const tutorialOnly = !!(opts && opts.tutorialOnly);
+    const skipIntro = !!(opts && opts.skipIntro);
     state.isTutorialOnly = tutorialOnly;
     if (!tutorialOnly && state.courseKey === 'bootstrap' && Achievements && !Achievements.isBootstrapUnlocked()) {
       state.courseKey = 'htmlcss';
+    }
+
+    // 本編の初回挑戦時のみ、先にプロローグ（Tech0 ビル 10F）を表示する
+    if (!tutorialOnly && !skipIntro && Achievements && !Achievements.isIntroSeen(state.courseKey)) {
+      openStoryScreen(state.courseKey, true);
+      return;
     }
 
     state.course = buildCourseForRun(state.courseKey, tutorialOnly);
@@ -2637,12 +2758,23 @@
         if (!puzzle.usedAssist && state.difficulty !== 'easy') {
           state.challengeClearedCount += 1;
         }
+        const totalFloors = Math.max(1, state.course.length);
+        const nextFloorNum = Math.max(1, totalFloors - (state.floorIndex + 1));
+        const floorComments = Data.STORY && Array.isArray(Data.STORY.floorComments) ? Data.STORY.floorComments : [];
+        const comment = !state.isTutorialOnly && floorComments.length
+          ? floorComments[state.floorIndex % floorComments.length]
+          : '';
+        const stairNote = state.isTutorialOnly
+          ? ''
+          : nextFloorNum === 1
+            ? ' いよいよ 1F 出口ロビーへ！'
+            : ' 階段を降りて ' + nextFloorNum + 'F へ！';
         const achMsg =
           rec && rec.solution
             ? rec.isNew
-              ? '🏆 新解法発見！「' + rec.solution.title + '」を記録！'
-              : 'クリア！（解法：' + rec.solution.title + '）'
-            : 'ゴール到達！パズル突破おめでとう！';
+              ? '🏆 新解法発見！「' + rec.solution.title + '」を記録！' + stairNote + (comment ? ' ' + comment : '')
+              : 'クリア！（解法：' + rec.solution.title + '）' + stairNote + (comment ? ' ' + comment : '')
+            : 'ゴール到達！' + stairNote + (comment ? ' ' + comment : '');
         setFeedback($('stage-feedback'), achMsg, 'success');
 
         schedule(function () {
@@ -2667,7 +2799,8 @@
     $('chk-no-timer').checked = false;
     const bossNameEl = $('boss-name');
     if (bossNameEl) {
-      bossNameEl.textContent = state.courseKey === 'bootstrap' ? 'BOOTSTRAP TITAN' : 'BUG DRAGON';
+      bossNameEl.textContent =
+        state.courseKey === 'bootstrap' ? 'Tech0 講師陣（BS5 実技）' : 'Tech0 講師陣（最終実技）';
     }
     updateHud();
     showScreen('screen-boss');
@@ -2725,7 +2858,13 @@
     if (bossVp) bossVp.classList.remove('anim-shake');
     if (bossInspector) bossInspector.setRunDisabled(false);
 
-    setFeedback($('boss-feedback'), '時間内にコードで対処して「できた！」を押そう（解法は最大3通り）。', 'info');
+    const bossIntroMap = Data.STORY && Data.STORY.bossIntro ? Data.STORY.bossIntro : {};
+    const introText = state.courseKey === 'bootstrap' ? bossIntroMap.bootstrap : bossIntroMap.htmlcss;
+    const introMsg =
+      state.bossPhaseIndex === 0 && introText
+        ? introText
+        : '時間内にコードで対処して「できた！」を押そう（解法は最大3通り）。';
+    setFeedback($('boss-feedback'), introMsg, 'info');
 
     buildBossScene(phase);
     selectBossObject(bossState.selectedObjId, false);
@@ -3337,14 +3476,30 @@
     const isTutorialRun = state.isTutorialOnly;
     const courseName = isTutorialRun ? 'チュートリアル' : COURSE_LABELS[state.courseKey] || '1周目 HTML/CSS';
     const kickerEl = $('result-kicker');
-    if (kickerEl) kickerEl.textContent = cleared ? 'ALL CLEAR!' : isTutorialRun ? 'TUTORIAL RETRY' : 'GAME OVER';
+    if (kickerEl) kickerEl.textContent = cleared ? (isTutorialRun ? 'TUTORIAL CLEAR!' : 'ESCAPED!') : isTutorialRun ? 'TUTORIAL RETRY' : 'GAME OVER';
     const titleEl = $('result-title');
     if (titleEl) {
       titleEl.textContent = cleared
-        ? courseName + ' 全' + totalFloors + '階層クリアおめでとう！'
+        ? isTutorialRun
+          ? 'チュートリアル完了！本番の 10F 脱出に挑戦しよう！'
+          : courseName + ' 10F→1F 脱出成功！'
         : isTutorialRun
           ? 'チュートリアル：もう一度挑戦してみよう！'
-          : courseName + '：また挑戦してリベンジしよう！';
+          : courseName + '：脱出失敗…リベンジしよう！';
+    }
+
+    const storyBox = $('result-story-box');
+    if (storyBox) {
+      const endings = Data.STORY && Data.STORY.endings ? Data.STORY.endings : {};
+      const endText = cleared
+        ? isTutorialRun
+          ? endings.tutorialClear || ''
+          : state.courseKey === 'bootstrap'
+            ? endings.bootstrapClear || ''
+            : endings.htmlcssClear || ''
+        : endings.gameOver || '';
+      storyBox.textContent = endText;
+      storyBox.classList.toggle('hidden', !endText);
     }
 
     const unlockBanner = $('result-unlock-banner');
@@ -3722,11 +3877,23 @@
       });
     });
 
+    on('btn-open-story', 'click', function () {
+      safeCall('プロローグ表示', function () {
+        openStoryScreen(state.courseKey, false);
+      });
+    });
+    on('btn-story-next', 'click', function () {
+      safeCall('シナリオ送り', nextStoryPage);
+    });
+    on('btn-story-skip', 'click', function () {
+      safeCall('シナリオスキップ', finishStory);
+    });
+
     on('btn-home', 'click', returnToTitle);
     on('btn-result-home', 'click', returnToTitle);
     on('btn-retry', 'click', function () {
       safeCall('ゲーム再開', function () {
-        startNewGame({ tutorialOnly: state.isTutorialOnly });
+        startNewGame({ tutorialOnly: state.isTutorialOnly, skipIntro: true });
       });
     });
 

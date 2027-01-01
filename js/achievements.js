@@ -17,6 +17,8 @@
   function createEmptyProgress() {
     return {
       tutorialCompleted: false,
+      introSeenHtmlcss: false,
+      introSeenBootstrap: false,
       course1Cleared: false,
       course2Cleared: false,
       discovered: Object.create(null),
@@ -113,6 +115,8 @@
     }
 
     clean.tutorialCompleted = rawObj.tutorialCompleted === true;
+    clean.introSeenHtmlcss = rawObj.introSeenHtmlcss === true;
+    clean.introSeenBootstrap = rawObj.introSeenBootstrap === true;
     clean.course1Cleared = rawObj.course1Cleared === true;
     clean.course2Cleared = rawObj.course2Cleared === true;
 
@@ -170,12 +174,16 @@
       });
       const payload = {
         tutorialCompleted: safe.tutorialCompleted,
+        introSeenHtmlcss: safe.introSeenHtmlcss,
+        introSeenBootstrap: safe.introSeenBootstrap,
         course1Cleared: safe.course1Cleared,
         course2Cleared: safe.course2Cleared,
         discovered: plainDiscovered,
         clearCounts: safe.clearCounts
       };
-      global.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      const serialized = JSON.stringify(payload);
+      if (serialized.length > 50000) return false;
+      global.localStorage.setItem(STORAGE_KEY, serialized);
       return true;
     } catch (e) {
       return false;
@@ -281,12 +289,29 @@
     };
   }
 
+  function isIntroSeen(courseKey) {
+    const prog = loadProgress();
+    return courseKey === 'bootstrap' ? prog.introSeenBootstrap : prog.introSeenHtmlcss;
+  }
+
+  function markIntroSeen(courseKey) {
+    const prog = loadProgress();
+    const field = courseKey === 'bootstrap' ? 'introSeenBootstrap' : 'introSeenHtmlcss';
+    if (!prog[field]) {
+      prog[field] = true;
+      saveProgress(prog);
+    }
+    return prog;
+  }
+
   CodeQuest.Achievements = {
     MAX_SOLUTIONS_PER_STAGE: MAX_SOLUTIONS_PER_STAGE,
     getCatalog: getCatalog,
     loadProgress: loadProgress,
     isTutorialCompleted: isTutorialCompleted,
     markTutorialCompleted: markTutorialCompleted,
+    isIntroSeen: isIntroSeen,
+    markIntroSeen: markIntroSeen,
     isBootstrapUnlocked: isBootstrapUnlocked,
     markCourseCleared: markCourseCleared,
     recordSolution: recordSolution,

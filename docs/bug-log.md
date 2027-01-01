@@ -97,11 +97,24 @@
   - 2F 橋は外側 `#puzzle-bridge-char`（CSS 適用先）と内側 `#puzzle-bridge-glyph`（文字描画・測定先）の 2 層構造に分離。
   - 4F ボス戦 `turretBtn` の非 `<button>` タグ表現（`.is-not-button`）や `arena` の非 `flex` 時の配置整合も反映。
 
+### BUG-12：1パス置換による CodeQL `js/incomplete-multi-character-sanitization`（v0.20）
+- **現象**：初回 CodeQL スキャンでコメント／タグ除去の `.replace(..., '')` 5 件が High 警告になった。
+- **恒久対策**：`stripCssComments()` / `stripHtmlComments()` / `stripHtmlTags()` を `do...while` 不動点ループへ統一し、アラート 0 件を維持。
+
+### BUG-13：CSS セミコロン抜けの見た目と判定ズレ・キーボードバイパス（v0.21〜v0.22）
+- **現象**：改行や空白越しのセミコロン抜けでも `extractLastCssValue()` が値を返してしまい実描画と判定が食い違った。また `pointer-events: auto` のまま Tab＋Enter/Space で背後ボタンが押せた。
+- **恒久対策**：`applySafeCssDeclarations()` / `extractLastCssValue()` / `resolveSpecificityCss()` のすべてで `/[\r\n]\s*[a-z-]+\s*:|\s+[a-z][a-z-]+\s*:/i` と `UNSAFE_CSS_VALUE_RE` をチェック。透過前ボタンは `disabled`＋`tabIndex = -1` とクリックハンドラ内検証の二重ガード化。
+
+### BUG-14：別経路 PR マージ後の Git Data API 上書き競合（v0.21→v0.22）
+- **現象**：リモート `main` に PR #1 が先にマージされていたことに気付かず、ローカル版で上書きプッシュしてしまった。
+- **恒久対策**：プッシュ直前に最新 HEAD SHA を確認し、想定外コミットがあれば上書きせず統合・クリーン Tree（`base_tree` なし）で不要ファイルを完全除去するルールを `AGENTS.md` に追記。
+
 ---
 
 ## 今後の変更時チェックリスト（再発防止）
 
-- [ ] `index.html` の動的ローダー（`scripts` 配列）と実ファイル一覧が一致しており、固定 `?v=N` が残っていないか？
+- [ ] リモートへプッシュする直前に `main` の最新 HEAD コミットを確認したか？
+- [ ] `js/boot.js` の動的ローダー（`scripts` 配列）と実ファイル一覧が一致しているか？
 - [ ] `js/main.js` が `document.readyState` 対応の `boot()` で起動する構成を維持しているか？
 - [ ] `bindEvents()` 内に生の `$('...').addEventListener(...)` が **0 件**（すべて `on()` 経由）か？
 - [ ] 新規・変更した DOM ID の参照に `if (el)` の `null` ガードがあるか？

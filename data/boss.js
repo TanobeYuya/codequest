@@ -30,7 +30,7 @@
       sceneKind: 'hammer',
       isFinisher: false,
       name: '巨大ハンマー振り下ろし',
-      warning: '⚠ ボス予告：画面中央に巨大ハンマーを振り下ろす！',
+      warning: '⚠ 講師陣の出題：画面中央に巨大ハンマーを振り下ろす！',
       defaultSelectedObjId: 'arena',
       solutions: [
         {
@@ -190,7 +190,7 @@
       sceneKind: 'scythe',
       isFinisher: false,
       name: '横薙ぎの大鎌',
-      warning: '⚠ ボス予告：横薙ぎの大鎌が迫る！',
+      warning: '⚠ 講師陣の出題：横薙ぎの大鎌が迫る！',
       defaultSelectedObjId: 'player',
       solutions: [
         {
@@ -373,7 +373,7 @@
       sceneKind: 'laser',
       isFinisher: false,
       name: '上段スキャンレーザー',
-      warning: '⚠ ボス予告：上段いっぱいに破壊レーザーを発射する！',
+      warning: '⚠ 講師陣の出題：上段いっぱいに破壊レーザーを発射する！',
       defaultSelectedObjId: 'arena',
       solutions: [
         {
@@ -487,7 +487,7 @@
       sceneKind: 'curse',
       isFinisher: false,
       name: '呪いのバリア越し防御',
-      warning: '⚠ ボス予告：防御ボタンの上に呪いの膜を張られた！',
+      warning: '⚠ 講師陣の出題：防御ボタンの上に呪いの膜を張られた！',
       defaultSelectedObjId: 'curse',
       solutions: [
         {
@@ -605,7 +605,7 @@
       sceneKind: 'counter',
       isFinisher: true,
       name: 'トドメの反撃',
-      warning: '⚠ ボス予告：反撃のチャンス！トドメを刺せ！',
+      warning: '⚠ 講師陣の出題：反撃のチャンス！トドメを刺せ！',
       defaultSelectedObjId: 'turretBtn',
       solutions: [
         {
@@ -745,7 +745,7 @@
       sceneKind: 'hammer',
       isFinisher: false,
       name: 'BS巨大ハンマー',
-      warning: '⚠ TITAN予告：中央へ巨大ハンマーを振り下ろす！BS5で対処せよ！',
+      warning: '⚠ 講師陣の出題（BS5）：中央へ巨大ハンマーを振り下ろす！BS5で対処せよ！',
       defaultSelectedObjId: 'arena',
       solutions: [
         {
@@ -848,7 +848,7 @@
       sceneKind: 'scythe',
       isFinisher: false,
       name: 'BS横薙ぎの大鎌',
-      warning: '⚠ TITAN予告：横薙ぎの大鎌が迫る！BS5で防げ！',
+      warning: '⚠ 講師陣の出題（BS5）：横薙ぎの大鎌が迫る！BS5で防げ！',
       defaultSelectedObjId: 'player',
       solutions: [
         {
@@ -990,7 +990,7 @@
       sceneKind: 'laser',
       isFinisher: false,
       name: 'BS上段レーザー',
-      warning: '⚠ TITAN予告：上段へ破壊レーザー照射！BS5でかわすか封じろ！',
+      warning: '⚠ 講師陣の出題（BS5）：上段へ破壊レーザー照射！BS5でかわすか封じろ！',
       defaultSelectedObjId: 'arena',
       solutions: [
         {
@@ -1093,7 +1093,7 @@
       sceneKind: 'counter',
       isFinisher: true,
       name: 'BSトドメの反撃',
-      warning: '⚠ TITAN予告：決着の瞬間！Bootstrap クラスでトドメを刺せ！',
+      warning: '⚠ 講師陣の出題（BS5）：決着の瞬間！Bootstrap クラスでトドメを刺せ！',
       defaultSelectedObjId: 'turretBtn',
       solutions: [
         {

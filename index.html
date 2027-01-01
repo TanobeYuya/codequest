@@ -37,7 +37,7 @@
       <button id="btn-home" class="btn-icon" type="button" aria-label="タイトルへ戻る">←</button>
       <div class="header-status">
         <span id="hud-course" class="hud-chip hud-course">1周目 HTML/CSS</span>
-        <span id="hud-floor" class="hud-chip">1F / 10F</span>
+        <span id="hud-floor" class="hud-chip">現在 10F</span>
         <span id="hud-diff" class="hud-chip hud-diff">Normal</span>
         <span id="hud-hp" class="hud-chip hud-hp" aria-label="残りHP">HP ●●●</span>
         <span id="hud-time" class="hud-chip hud-time">00:00</span>
@@ -48,9 +48,9 @@
     <!-- 1. タイトル画面 -->
     <section id="screen-title" class="screen screen-title">
       <div class="title-card">
-        <div class="title-badge">PROTOTYPE v0.22</div>
+        <div class="title-badge">PROTOTYPE v0.23</div>
         <h1 class="title-logo">Code<span class="accent">Quest</span></h1>
-        <p class="title-sub">HTML / CSS / Bootstrap 視覚連動パズル（全10階層・ランダム出題）</p>
+        <p class="title-sub">Tech0 ビル 10F からの脱出！HTML / CSS / Bootstrap 学習ゲーム</p>
 
         <!-- 周回コース選択 -->
         <div class="course-picker" role="group" aria-label="コース選択">
@@ -59,7 +59,7 @@
             <button type="button" id="btn-course-htmlcss" class="course-btn is-active" data-course="htmlcss">
               <span class="course-kicker">1周目</span>
               <strong>HTML &amp; CSS</strong>
-              <span class="course-meta">パズル9問＋ボス1戦</span>
+              <span class="course-meta">10F→2F パズル＋1F 講師実技</span>
             </button>
             <button type="button" id="btn-course-bootstrap" class="course-btn is-locked" data-course="bootstrap">
               <span class="course-kicker" id="bs-course-kicker">2周目 🔒</span>
@@ -67,7 +67,7 @@
               <span class="course-meta" id="bs-course-meta">1周目クリアで解放</span>
             </button>
           </div>
-          <p id="title-course-note" class="title-course-note">初回プレイ時は 1F がチュートリアル固定になります。</p>
+          <p id="title-course-note" class="title-course-note">10F〜2F を基礎から順に降り、1F の講師陣実技で脱出しよう！</p>
         </div>
 
         <!-- 難易度選択 -->
@@ -92,7 +92,29 @@
           <button id="btn-start" class="btn btn-primary btn-lg" type="button">ゲームスタート</button>
           <button id="btn-open-achievements" class="btn btn-accent" type="button">🏆 アチーブメント <span id="title-ach-badge" class="btn-badge">0/119</span></button>
           <button id="btn-open-ranking" class="btn btn-secondary" type="button">ランキング</button>
+          <button id="btn-open-story" class="btn btn-secondary btn-sm-util" type="button">📖 プロローグ</button>
           <button id="btn-play-tutorial" class="btn btn-secondary btn-sm-util" type="button">🔰 チュートリアル</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1.5. シナリオ画面（Tech0 ビル 10F プロローグ） -->
+    <section id="screen-story" class="screen hidden">
+      <div class="story-card">
+        <div class="story-header">
+          <span id="story-kicker" class="floor-kicker">PROLOGUE</span>
+          <span id="story-floor-badge" class="story-floor-badge">Tech0 ビル本館 10F</span>
+        </div>
+        <div class="story-dialogue">
+          <div id="story-speaker" class="story-speaker">ナレーション</div>
+          <p id="story-text" class="story-text"></p>
+        </div>
+        <div class="story-footer">
+          <span id="story-progress" class="story-progress">1 / 4</span>
+          <div class="story-actions">
+            <button id="btn-story-skip" class="btn btn-secondary" type="button">スキップ</button>
+            <button id="btn-story-next" class="btn btn-primary" type="button">次へ</button>
+          </div>
         </div>
       </div>
     </section>
@@ -134,13 +156,13 @@
       </div>
     </section>
 
-    <!-- 3. 最終ボス戦画面（10F） -->
+    <!-- 3. 1F 出口ロビー：Tech0 講師陣 最終実技画面 -->
     <section id="screen-boss" class="screen screen-stage hidden">
       <div class="stage-layout">
         <div class="stage-pane boss-stage-pane">
           <div class="pane-bar pane-bar-boss">
             <div class="boss-status-wrap">
-              <span id="boss-name" class="boss-name">BUG DRAGON</span>
+              <span id="boss-name" class="boss-name">Tech0 講師陣（最終実技）</span>
               <span id="boss-hp" class="boss-hp">HP ■■■</span>
             </div>
             <label class="timer-toggle">
@@ -162,7 +184,7 @@
           <div id="boss-viewport" class="stage-viewport boss-viewport"></div>
           <div class="controls-bar boss-controls-bar">
             <div class="controls-guide">
-              クリックでオブジェクト選択（最大3解法をアチーブメント記録）
+              1F 出口ロビー：講師陣の実技チェック（3問）をコードで突破して脱出しよう！
             </div>
           </div>
           <div id="boss-feedback" class="stage-feedback" role="status" aria-live="polite"></div>
@@ -178,6 +200,8 @@
       <div class="result-card">
         <div id="result-kicker" class="floor-kicker">CLEAR!</div>
         <h2 id="result-title" class="section-title">クリアおめでとう！</h2>
+
+        <div id="result-story-box" class="result-story-box hidden"></div>
 
         <div id="result-unlock-banner" class="unlock-banner hidden">
           🎉 2周目「Bootstrap 5 編」が解放されました！タイトル画面から挑戦できます！

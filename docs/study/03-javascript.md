@@ -16,8 +16,9 @@ JavaScript は、ブラウザ上で **ユーザー操作に反応し、ゲーム
 | `js/inspector.js` | パズル画面とボス戦画面で**使い回す**右側コードエディタUIコンポーネント |
 | `data/puzzles.js` | 初回チュートリアル＋1 周目 HTML & CSS パズルプール（18 問・各 3 解法） |
 | `data/puzzles-bootstrap.js` | 2 周目 Bootstrap 5 パズルプール（12 問・各 3 解法・CDN 不要） |
-| `data/boss.js` | 10F ボス戦プール（1 周目 HTML/CSS 5 種＋2 周目 Bootstrap 4 種・各 3 解法） |
-| `js/main.js` | ゲーム進行・ランダム抽選・入力・移動ループ・当たり判定・演出・セキュリティ処理 |
+| `data/boss.js` | 1F 講師陣最終実技プール（1 周目 HTML/CSS 5 種＋2 周目 Bootstrap 4 種・各 3 解法） |
+| `data/story.js` | Tech0 ビル 10F→1F 脱出シナリオ・館内放送・エンディングセリフ（v0.23） |
+| `js/main.js` | ゲーム進行・層別ランダム抽選・入力・移動ループ・当たり判定・演出・セキュリティ処理 |
 
 ---
 
