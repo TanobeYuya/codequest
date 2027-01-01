@@ -48,7 +48,7 @@
     <!-- 1. タイトル画面 -->
     <section id="screen-title" class="screen screen-title">
       <div class="title-card">
-        <div class="title-badge">PROTOTYPE v0.24</div>
+        <div class="title-badge">PROTOTYPE v0.25</div>
         <h1 class="title-logo">Code<span class="accent">Quest</span></h1>
         <p class="title-sub">ダイアゴナルラン 10F からの脱出！HTML / CSS / Bootstrap 学習ゲーム</p>
 
@@ -157,6 +157,18 @@
           </div>
 
           <div id="stage-feedback" class="stage-feedback" role="status" aria-live="polite"></div>
+
+          <!-- ステージクリア解説オーバーレイ（タップ / クリックで次へ） -->
+          <div id="stage-clear-overlay" class="clear-overlay hidden" role="dialog" aria-modal="true" aria-live="polite" aria-label="ステージクリア解説">
+            <div class="clear-card">
+              <div id="clear-badge" class="clear-badge">🎉 突破！</div>
+              <h3 id="clear-sol-title" class="clear-sol-title">解法タイトル</h3>
+              <pre class="clear-sol-code-wrap"><code id="clear-sol-code" class="clear-sol-code"></code></pre>
+              <p id="clear-sol-desc" class="clear-sol-desc"></p>
+              <p id="clear-broadcast" class="clear-broadcast"></p>
+              <button id="btn-clear-next" class="btn clear-next-btn" type="button">タップ / クリックして次へ ▶</button>
+            </div>
+          </div>
         </div>
 
         <!-- 共通インスペクタコンポーネントのマウント先 -->
@@ -196,6 +208,17 @@
             </div>
           </div>
           <div id="boss-feedback" class="stage-feedback" role="status" aria-live="polite"></div>
+
+          <!-- 1F 講師陣実技クリア解説オーバーレイ（タップ / クリックで次へ） -->
+          <div id="boss-clear-overlay" class="clear-overlay hidden" role="dialog" aria-modal="true" aria-live="polite" aria-label="実技チェック解説">
+            <div class="clear-card">
+              <div id="boss-clear-badge" class="clear-badge">🎉 クリア！</div>
+              <h3 id="boss-clear-title" class="clear-sol-title">解法タイトル</h3>
+              <pre class="clear-sol-code-wrap"><code id="boss-clear-code" class="clear-sol-code"></code></pre>
+              <p id="boss-clear-desc" class="clear-sol-desc"></p>
+              <button id="btn-boss-clear-next" class="btn clear-next-btn" type="button">タップ / クリックして次のお題へ ▶</button>
+            </div>
+          </div>
         </div>
 
         <!-- 共通インスペクタコンポーネントのマウント先 -->

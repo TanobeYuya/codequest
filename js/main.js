@@ -1,5 +1,5 @@
 /**
- * CodeQuest（仮） v0.24
+ * CodeQuest（仮） v0.25
  * --------------------------------------------------------------------
  * - シナリオ：ダイアゴナルラン 10F → 1F 脱出（Undertale 風 SVG 紙芝居導入ムービー付き）
  * - 構成：層別ランダム 9パズル（基礎10F〜8F → 応用7F〜5F → 実務4F〜2F）＋1F 講師陣最終実技
@@ -681,6 +681,13 @@
     typingTimerId: null
   };
 
+  // クリア解説オーバーレイ状態（自動遷移を廃止し、タップ／クリックで次へ進む）
+  const clearOverlayState = {
+    activeKind: null, // 'puzzle' | 'boss' | null
+    readyAtMs: 0,
+    onProceed: null
+  };
+
   let puzzleInspector = null;
   let bossInspector = null;
 
@@ -919,10 +926,94 @@
     if (buffsEl) buffsEl.innerHTML = '';
   }
 
+  function hideClearOverlays() {
+    clearOverlayState.activeKind = null;
+    clearOverlayState.readyAtMs = 0;
+    clearOverlayState.onProceed = null;
+    const pOv = $('stage-clear-overlay');
+    if (pOv) pOv.classList.add('hidden');
+    const bOv = $('boss-clear-overlay');
+    if (bOv) bOv.classList.add('hidden');
+  }
+
+  function showPuzzleClearOverlay(info, onProceed) {
+    const safeInfo = info || {};
+    const ov = $('stage-clear-overlay');
+    if (!ov) {
+      if (typeof onProceed === 'function') onProceed();
+      return;
+    }
+    const badge = $('clear-badge');
+    if (badge) badge.textContent = safeInfo.badge || '🎉 突破！';
+    const title = $('clear-sol-title');
+    if (title) title.textContent = safeInfo.solTitle || 'クリア！';
+    const code = $('clear-sol-code');
+    if (code) {
+      code.textContent = safeInfo.codeHint || '';
+      const wrap = code.parentElement;
+      if (wrap) wrap.classList.toggle('hidden', !safeInfo.codeHint);
+    }
+    const desc = $('clear-sol-desc');
+    if (desc) desc.textContent = safeInfo.desc || '';
+    const bc = $('clear-broadcast');
+    if (bc) {
+      bc.textContent = safeInfo.broadcast || '';
+      bc.classList.toggle('hidden', !safeInfo.broadcast);
+    }
+    const btn = $('btn-clear-next');
+    if (btn) btn.textContent = safeInfo.btnLabel || 'タップ / クリックして次へ ▶';
+
+    clearOverlayState.activeKind = 'puzzle';
+    clearOverlayState.readyAtMs = Date.now() + 280;
+    clearOverlayState.onProceed = typeof onProceed === 'function' ? onProceed : null;
+    ov.classList.remove('hidden');
+    if (btn && typeof btn.focus === 'function') btn.focus({ preventScroll: true });
+    if (typeof ov.scrollIntoView === 'function') ov.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  function showBossClearOverlay(info, onProceed) {
+    const safeInfo = info || {};
+    const ov = $('boss-clear-overlay');
+    if (!ov) {
+      if (typeof onProceed === 'function') onProceed();
+      return;
+    }
+    const badge = $('boss-clear-badge');
+    if (badge) badge.textContent = safeInfo.badge || '🎉 クリア！';
+    const title = $('boss-clear-title');
+    if (title) title.textContent = safeInfo.solTitle || '突破！';
+    const code = $('boss-clear-code');
+    if (code) {
+      code.textContent = safeInfo.codeHint || '';
+      const wrap = code.parentElement;
+      if (wrap) wrap.classList.toggle('hidden', !safeInfo.codeHint);
+    }
+    const desc = $('boss-clear-desc');
+    if (desc) desc.textContent = safeInfo.desc || '';
+    const btn = $('btn-boss-clear-next');
+    if (btn) btn.textContent = safeInfo.btnLabel || 'タップ / クリックして次のお題へ ▶';
+
+    clearOverlayState.activeKind = 'boss';
+    clearOverlayState.readyAtMs = Date.now() + 280;
+    clearOverlayState.onProceed = typeof onProceed === 'function' ? onProceed : null;
+    ov.classList.remove('hidden');
+    if (btn && typeof btn.focus === 'function') btn.focus({ preventScroll: true });
+    if (typeof ov.scrollIntoView === 'function') ov.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  function proceedFromClearOverlay() {
+    if (!clearOverlayState.activeKind) return;
+    if (Date.now() < clearOverlayState.readyAtMs) return;
+    const fn = clearOverlayState.onProceed;
+    hideClearOverlays();
+    if (typeof fn === 'function') fn();
+  }
+
   function showScreen(screenId) {
     if (screenId !== 'screen-stage') stopPuzzleLoop();
     if (screenId !== 'screen-boss') stopBossTimer();
     if (screenId !== 'screen-story') stopStoryTyping();
+    hideClearOverlays();
 
     state.currentScreen = screenId;
     const screens = [
@@ -1471,6 +1562,7 @@
     stopTotalTimer();
     stopPuzzleLoop();
     stopStoryTyping();
+    hideClearOverlays();
     state.isRunning = false;
     const bossVp = $('boss-viewport');
     if (bossVp) bossVp.classList.remove('anim-shake');
@@ -1526,6 +1618,7 @@
   function startPuzzleStage(floorData, opts) {
     stopPuzzleLoop();
     clearScheduled();
+    hideClearOverlays();
 
     const keepApplies = !!(opts && opts.keepApplies);
     state.isRunning = false;
@@ -1709,8 +1802,18 @@
       inner.appendChild(road);
       inner.appendChild(cw);
     } else if (sceneType === 'ladder') {
+      // 青空・下の地面通路・高い崖・上段芝生をはっきり区別する
+      inner.classList.add('is-ladder-sky');
+      const ground = document.createElement('div');
+      ground.className = 'bg-ladder-ground';
+      ground.textContent = '下の通路（地面）';
       const cliff = document.createElement('div');
       cliff.className = 'bg-cliff-wall';
+      const cliffLbl = document.createElement('span');
+      cliffLbl.className = 'bg-cliff-label';
+      cliffLbl.textContent = '高い崖';
+      cliff.appendChild(cliffLbl);
+      inner.appendChild(ground);
       inner.appendChild(cliff);
     } else if (sceneType === 'pointer-glass') {
       const gate = document.createElement('div');
@@ -2742,7 +2845,8 @@
     } else if (st === 'pointer-glass') {
       obs.push({ x: 266, y: 0, w: 44, h: STAGE_H, msg: ev.blockMsg || '扉が閉まっている。開門ボタンを押そう。' });
     } else if (st === 'ladder') {
-      obs.push({ x: 208, y: 0, w: 192, h: STAGE_H, msg: ev.blockMsg || '崖が高くて登れない！' });
+      // ハシゴステージは puzzleTick 側の重力・崖側面衝突・ハシゴ昇降で厳密制御する
+      return obs;
     } else if (Object.prototype.hasOwnProperty.call(objMap, st)) {
       const target = findPuzzleObject(objMap[st]);
       const bx = target ? target.x : 160;
@@ -2832,12 +2936,25 @@
       let hitObstacle = null;
 
       // X軸移動
+      const isLadderStage = fd.sceneType === 'ladder';
+      const LADDER_GROUND_Y = 146; // 地面上端 180 - PLAYER_H(34)
+      const LADDER_CLIFF_Y = 46;   // 崖上端 80 - PLAYER_H(34)
+      const LADDER_CLIFF_X = 224;
+      const ladderUp = isLadderStage && !!(puzzle.evalState && puzzle.evalState.passable);
+
       const nextX = Math.max(0, Math.min(STAGE_W - PLAYER_W, puzzle.px + vx * PLAYER_SPEED * dt));
       const rectX = { x: nextX, y: puzzle.py, w: PLAYER_W, h: PLAYER_H };
       const blockedX = wallObstacles.find(function (ob) {
         return rectsOverlap(rectX, ob);
       });
-      if (canCollideSign && rectsOverlap(rectX, { x: signDef.x, y: signDef.y, w: signDef.w, h: signDef.h })) {
+      // 右方向移動のみ崖側面衝突を判定する（左への脱出スタック防止）
+      if (isLadderStage && nextX > puzzle.px && nextX + PLAYER_W > LADDER_CLIFF_X && puzzle.py > LADDER_CLIFF_Y + 8) {
+        hitObstacle = {
+          msg: ladderUp
+            ? '崖の壁は通れない！立てたハシゴから上（↑）へ登ろう。'
+            : (puzzle.evalState && puzzle.evalState.blockMsg) || '崖が高くて登れない！ハシゴを縦にしよう。'
+        };
+      } else if (canCollideSign && rectsOverlap(rectX, { x: signDef.x, y: signDef.y, w: signDef.w, h: signDef.h })) {
         hitSign = true;
       } else if (canCollideRock && rectsOverlap(rectX, { x: rockDef.x, y: rockDef.y, w: rockDef.w, h: rockDef.h })) {
         hitRock = true;
@@ -2847,20 +2964,45 @@
         puzzle.px = nextX;
       }
 
-      // Y軸移動
-      const nextY = Math.max(0, Math.min(STAGE_H - PLAYER_H, puzzle.py + vy * PLAYER_SPEED * dt));
-      const rectY = { x: puzzle.px, y: nextY, w: PLAYER_W, h: PLAYER_H };
-      const blockedY = wallObstacles.find(function (ob) {
-        return rectsOverlap(rectY, ob);
-      });
-      if (canCollideSign && rectsOverlap(rectY, { x: signDef.x, y: signDef.y, w: signDef.w, h: signDef.h })) {
-        hitSign = true;
-      } else if (canCollideRock && rectsOverlap(rectY, { x: rockDef.x, y: rockDef.y, w: rockDef.w, h: rockDef.h })) {
-        hitRock = true;
-      } else if (blockedY) {
-        if (!hitObstacle) hitObstacle = blockedY;
+      // Y軸移動（ハシゴステージのみ重力＆接地・ハシゴ昇降を適用）
+      if (isLadderStage) {
+        const GRAVITY_SPEED = 260;
+        // 自機中心がハシゴ実幅（x: 194..224）付近にあるときだけ昇降可能（空中歩行を防止）
+        const playerCenterX = puzzle.px + PLAYER_W / 2;
+        const onLadderNow = ladderUp && playerCenterX >= 188 && playerCenterX <= 232;
+        if (onLadderNow) {
+          puzzle.py = Math.max(LADDER_CLIFF_Y, Math.min(LADDER_GROUND_Y, puzzle.py + vy * PLAYER_SPEED * dt));
+        } else {
+          // 崖の上にいるときは崖上端へ、それ以外は地面へ重力で接地する
+          const targetY = puzzle.px + PLAYER_W > LADDER_CLIFF_X + 2 && puzzle.py <= LADDER_CLIFF_Y + 14
+            ? LADDER_CLIFF_Y
+            : LADDER_GROUND_Y;
+          if (puzzle.py < targetY) {
+            puzzle.py = Math.min(targetY, puzzle.py + GRAVITY_SPEED * dt);
+          } else {
+            puzzle.py = targetY;
+          }
+          if (vy < 0 && !hitObstacle && puzzle.lockedMessageCooldown <= 0) {
+            hitObstacle = {
+              msg: ladderUp ? 'ここでは登れない。ハシゴの位置で上（↑）を押そう！' : 'ジャンプしても届かない！ハシゴを立てて登ろう。'
+            };
+          }
+        }
       } else {
-        puzzle.py = nextY;
+        const nextY = Math.max(0, Math.min(STAGE_H - PLAYER_H, puzzle.py + vy * PLAYER_SPEED * dt));
+        const rectY = { x: puzzle.px, y: nextY, w: PLAYER_W, h: PLAYER_H };
+        const blockedY = wallObstacles.find(function (ob) {
+          return rectsOverlap(rectY, ob);
+        });
+        if (canCollideSign && rectsOverlap(rectY, { x: signDef.x, y: signDef.y, w: signDef.w, h: signDef.h })) {
+          hitSign = true;
+        } else if (canCollideRock && rectsOverlap(rectY, { x: rockDef.x, y: rockDef.y, w: rockDef.w, h: rockDef.h })) {
+          hitRock = true;
+        } else if (blockedY) {
+          if (!hitObstacle) hitObstacle = blockedY;
+        } else {
+          puzzle.py = nextY;
+        }
       }
 
       if (hitObstacle && puzzle.lockedMessageCooldown <= 0) {
@@ -2982,9 +3124,10 @@
         }
       }
 
-      // ゴール到達判定
+      // ゴール到達判定（自動遷移を廃止し、簡潔な解説＋タップ／クリックで次ステージへ）
       if (!isGoalDoorLocked && rectsOverlap({ x: puzzle.px, y: puzzle.py, w: PLAYER_W, h: PLAYER_H }, g)) {
         state.isRunning = true;
+        stopPuzzleLoop();
         renderPuzzleInspector();
         const solId = detectCurrentPuzzleSolutionId();
         const rec = recordStageSolution(fd.id, solId);
@@ -2995,6 +3138,7 @@
           state.challengeClearedCount += 1;
         }
         const totalFloors = Math.max(1, state.course.length);
+        const curFloorNum = Math.max(1, totalFloors - state.floorIndex);
         const nextFloorNum = Math.max(1, totalFloors - (state.floorIndex + 1));
         const fcMap = Data.STORY && Data.STORY.floorComments ? Data.STORY.floorComments : null;
         const floorComments = fcMap
@@ -3007,23 +3151,41 @@
         const comment = !state.isTutorialOnly && floorComments.length
           ? floorComments[state.floorIndex % floorComments.length]
           : '';
-        const stairNote = state.isTutorialOnly
-          ? ''
+        const solInfo =
+          (rec && rec.solution) ||
+          (Array.isArray(fd.solutions) &&
+            fd.solutions.find(function (s) {
+              return s && s.id === solId;
+            })) ||
+          null;
+        const badgeText = state.isTutorialOnly
+          ? '🔰 チュートリアル突破！'
+          : rec && rec.isNew
+            ? '🏆 ' + curFloorNum + 'F 突破（新解法！）'
+            : '🎉 ' + curFloorNum + 'F 突破！';
+        const btnLabel = state.isTutorialOnly
+          ? 'タイトルへ戻る ▶'
           : nextFloorNum === 1
-            ? ' いよいよ 1F 出口ロビーへ！'
-            : ' 階段を降りて ' + nextFloorNum + 'F へ！';
-        const achMsg =
-          rec && rec.solution
-            ? rec.isNew
-              ? '🏆 新解法発見！「' + rec.solution.title + '」を記録！' + stairNote + (comment ? ' ' + comment : '')
-              : 'クリア！（解法：' + rec.solution.title + '）' + stairNote + (comment ? ' ' + comment : '')
-            : 'ゴール到達！' + stairNote + (comment ? ' ' + comment : '');
-        setFeedback($('stage-feedback'), achMsg, 'success');
-
-        schedule(function () {
-          state.isRunning = false;
-          advanceFloor();
-        }, 950);
+            ? '1F 出口ロビーへ進む ▶'
+            : nextFloorNum + 'F へ降りる ▶';
+        const shortFeedback = solInfo ? 'クリア！解法：' + solInfo.title : 'ゴール到達！';
+        setFeedback($('stage-feedback'), shortFeedback, 'success');
+        syncPuzzlePositions();
+        showPuzzleClearOverlay(
+          {
+            badge: badgeText,
+            solTitle: solInfo ? solInfo.title : fd.title || 'ステージクリア！',
+            codeHint: solInfo ? solInfo.codeHint || '' : '',
+            desc: solInfo ? solInfo.desc || '' : 'コードの書き換えで障害を突破しました！',
+            broadcast: comment,
+            btnLabel: btnLabel
+          },
+          function () {
+            state.isRunning = false;
+            advanceFloor();
+          }
+        );
+        return;
       }
 
       syncPuzzlePositions();
@@ -3070,6 +3232,7 @@
   function loadBossPhase() {
     stopBossTimer();
     clearScheduled();
+    hideClearOverlays();
 
     const phase = state.bossPhases[state.bossPhaseIndex];
     if (!phase) {
@@ -3650,15 +3813,35 @@
           rec && rec.solution && rec.isNew ? ' 🏆 新解法「' + rec.solution.title + '」記録！' : '';
         setFeedback(fb, (isTimeout ? 'ギリギリ間に合った！ ' : '') + result.msg + achSuffix, 'success');
 
+        const solInfo =
+          (rec && rec.solution) ||
+          (Array.isArray(phase.solutions) &&
+            phase.solutions.find(function (s) {
+              return s && s.id === result.method;
+            })) ||
+          null;
+        const isFinalPhase = state.bossHp <= 0 || state.bossPhaseIndex + 1 >= state.bossPhases.length;
+
         schedule(function () {
-          state.bossPhaseIndex += 1;
-          if (state.bossHp <= 0 || state.bossPhaseIndex >= state.bossPhases.length) {
-            state.floorsCleared += 1;
-            finishGame(true);
-          } else {
-            loadBossPhase();
-          }
-        }, 1100);
+          showBossClearOverlay(
+            {
+              badge: rec && rec.isNew ? '🏆 実技突破（新解法！）' : '🎉 実技チェック突破！',
+              solTitle: solInfo ? solInfo.title : phase.name || '突破！',
+              codeHint: solInfo ? solInfo.codeHint || '' : '',
+              desc: solInfo ? solInfo.desc || result.msg : result.msg,
+              btnLabel: isFinalPhase ? '脱出リザルトを見る ▶' : 'タップ / クリックして次のお題へ ▶'
+            },
+            function () {
+              state.bossPhaseIndex += 1;
+              if (state.bossHp <= 0 || state.bossPhaseIndex >= state.bossPhases.length) {
+                state.floorsCleared += 1;
+                finishGame(true);
+              } else {
+                loadBossPhase();
+              }
+            }
+          );
+        }, 650);
       } else {
         state.hp -= 1;
         state.mistakeCount += 1;
@@ -4137,8 +4320,39 @@
     on('story-stage-frame', 'click', function () {
       safeCall('シナリオ送り', nextStoryPage);
     });
+    on('stage-clear-overlay', 'click', function (e) {
+      e.stopPropagation();
+      safeCall('クリア解説送り', proceedFromClearOverlay);
+    });
+    on('btn-clear-next', 'click', function (e) {
+      e.stopPropagation();
+      safeCall('クリア解説送り', proceedFromClearOverlay);
+    });
+    on('boss-clear-overlay', 'click', function (e) {
+      e.stopPropagation();
+      safeCall('実技解説送り', proceedFromClearOverlay);
+    });
+    on('btn-boss-clear-next', 'click', function (e) {
+      e.stopPropagation();
+      safeCall('実技解説送り', proceedFromClearOverlay);
+    });
     global.addEventListener('keydown', function (e) {
-      if (state.currentScreen !== 'screen-story' || e.repeat) return;
+      if (e.repeat) return;
+      if (
+        clearOverlayState.activeKind &&
+        ((clearOverlayState.activeKind === 'puzzle' && state.currentScreen === 'screen-stage') ||
+          (clearOverlayState.activeKind === 'boss' && state.currentScreen === 'screen-boss')) &&
+        (e.key === 'Enter' || e.key === ' ')
+      ) {
+        const t = e.target;
+        if (t && (t.isContentEditable || (typeof t.closest === 'function' && t.closest('button, a, input, select, textarea')))) {
+          return;
+        }
+        e.preventDefault();
+        safeCall('クリア解説送り', proceedFromClearOverlay);
+        return;
+      }
+      if (state.currentScreen !== 'screen-story') return;
       if (e.key === 'Escape') {
         e.preventDefault();
         safeCall('シナリオスキップ', finishStory);

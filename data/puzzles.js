@@ -1647,8 +1647,8 @@
       ],
       puzzle: {
         mission: 'ハシゴを立てて崖の上のゴール（G）へ向かおう。',
-        startPos: { x: 40, y: 162 },
-        goalRect: { x: 334, y: 24, w: 46, h: 46 },
+        startPos: { x: 36, y: 146 },
+        goalRect: { x: 334, y: 34, w: 46, h: 46 },
         defaultSelectedObjId: 'ladder',
         hints: [
           '今はハシゴが横向き（0deg）で、崖の上に届いていない。',
@@ -1686,10 +1686,10 @@
             id: 'ladder',
             name: '倒れたハシゴ',
             assetKey: 'ladder',
-            x: 154,
-            y: 120,
-            w: 112,
-            h: 34,
+            x: 92,
+            y: 152,
+            w: 120,
+            h: 28,
             editable: true,
             isCustomRender: true,
             tabs: [
