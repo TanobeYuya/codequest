@@ -1,7 +1,7 @@
 /**
- * CodeQuest（仮） v0.23
+ * CodeQuest（仮） v0.24
  * --------------------------------------------------------------------
- * - シナリオ：Tech0 ビル 10F → 1F 脱出（1周目本館 HTML&CSS / 2周目別館 Bootstrap 5）
+ * - シナリオ：ダイアゴナルラン 10F → 1F 脱出（Undertale 風 SVG 紙芝居導入ムービー付き）
  * - 構成：層別ランダム 9パズル（基礎10F〜8F → 応用7F〜5F → 実務4F〜2F）＋1F 講師陣最終実技
  * - 初回プレイ：10F がチュートリアル固定＋9F〜8F 基礎2問＋応用3問＋実務3問＋1F 講師陣実技
  * - 解法アチーブメント：各ステージ最大3解法を記録し、アチーブメント画面で見返せる
@@ -674,7 +674,11 @@
     courseKey: 'htmlcss',
     pages: [],
     index: 0,
-    startAfter: false
+    startAfter: false,
+    fullText: '',
+    shownLen: 0,
+    isTyping: false,
+    typingTimerId: null
   };
 
   let puzzleInspector = null;
@@ -878,7 +882,6 @@
 
   function updateHud() {
     const totalFloors = Math.max(1, state.course.length);
-    const floorNum = Math.min(state.floorIndex + 1, totalFloors);
     const courseChip = $('hud-course');
     if (courseChip) {
       if (state.isTutorialOnly) {
@@ -919,6 +922,7 @@
   function showScreen(screenId) {
     if (screenId !== 'screen-stage') stopPuzzleLoop();
     if (screenId !== 'screen-boss') stopBossTimer();
+    if (screenId !== 'screen-story') stopStoryTyping();
 
     state.currentScreen = screenId;
     const screens = [
@@ -992,11 +996,11 @@
 
     if (noteEl) {
       if (state.courseKey === 'bootstrap') {
-        noteEl.textContent = '2周目 別館 10F→1F：Bootstrap 5 を基礎から順に解いて脱出！';
+        noteEl.textContent = '2周目 ダイアゴナルラン別館 10F→1F：Bootstrap 5 を解いて自宅へ帰ろう！';
       } else if (!tutDone) {
-        noteEl.textContent = '🔰 初回は本館 10F チュートリアルから開始し、1F の講師陣実技で脱出します。';
+        noteEl.textContent = '🔰 初回は導入ムービー後に本館 10F チュートリアルから始まります。';
       } else {
-        noteEl.textContent = '10F→2F を基礎から順に降り、1F の講師陣実技を突破して脱出！（最大3解法を記録）';
+        noteEl.textContent = 'ダイアゴナルラン 10F→2F を降り、1F の講師陣実技を突破して脱出しよう！';
       }
     }
 
@@ -1130,8 +1134,216 @@
   }
 
   // ------------------------------------------------------------------
-  // シナリオ画面（Tech0 ビル 10F プロローグ）
+  // 導入ムービー画面（Undertale 風・SVG 紙芝居調 & タイプライター）
   // ------------------------------------------------------------------
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const ALLOWED_SVG_TAGS = Object.freeze({
+    svg: true,
+    rect: true,
+    line: true,
+    text: true,
+    polygon: true,
+    circle: true
+  });
+
+  function svgEl(tag, attrs, text) {
+    if (!Object.prototype.hasOwnProperty.call(ALLOWED_SVG_TAGS, tag)) {
+      return document.createElementNS(SVG_NS, 'g');
+    }
+    const el = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (/^on/i.test(k) || /^(href|xlink:href|style)$/i.test(k)) return;
+        el.setAttribute(k, String(attrs[k]));
+      });
+    }
+    if (text !== undefined) el.textContent = String(text);
+    return el;
+  }
+
+  /**
+   * 紙芝居のセピア／アンバー調 SVG シーンを DOM API のみで安全に生成する。
+   * （innerHTML ゼロ・外部画像ゼロ・CSP 完全準拠）
+   */
+  function renderStoryScene(sceneName) {
+    const mount = $('story-scene-mount');
+    if (!mount) return;
+    mount.innerHTML = '';
+
+    const svg = svgEl('svg', {
+      viewBox: '0 0 320 180',
+      class: 'story-svg',
+      preserveAspectRatio: 'xMidYMid slice'
+    });
+
+    // 共通背景（暗めのセピア黒）
+    svg.appendChild(svgEl('rect', { x: 0, y: 0, width: 320, height: 180, fill: '#120f0b' }));
+    svg.appendChild(svgEl('rect', { x: 0, y: 142, width: 320, height: 38, fill: '#2a2016' }));
+    svg.appendChild(svgEl('line', { x1: 0, y1: 142, x2: 320, y2: 142, stroke: '#c79a5b', 'stroke-width': 2 }));
+
+    if (sceneName === 'door') {
+      // Tech0 の光る扉の前に立つ受講者シルエット
+      svg.appendChild(svgEl('rect', { x: 112, y: 24, width: 96, height: 118, fill: '#3d2c1c', stroke: '#f0c47a', 'stroke-width': 3 }));
+      svg.appendChild(svgEl('rect', { x: 120, y: 32, width: 80, height: 110, fill: '#573d22' }));
+      svg.appendChild(svgEl('line', { x1: 160, y1: 32, x2: 160, y2: 142, stroke: '#f0c47a', 'stroke-width': 1.5, opacity: '0.6' }));
+      svg.appendChild(svgEl('rect', { x: 128, y: 8, width: 64, height: 16, rx: 3, fill: '#1f1710', stroke: '#f0c47a', 'stroke-width': 2 }));
+      svg.appendChild(svgEl('text', { x: 160, y: 20, 'text-anchor': 'middle', fill: '#ffe3a8', 'font-size': 10, 'font-weight': 900 }, 'TECH 0'));
+      // 光の帯
+      svg.appendChild(svgEl('polygon', { points: '120,142 200,142 232,180 88,180', fill: '#f0c47a', opacity: '0.18' }));
+      // 受講者シルエット
+      svg.appendChild(svgEl('circle', { cx: 160, cy: 108, r: 9, fill: '#f7d8a1' }));
+      svg.appendChild(svgEl('rect', { x: 149, y: 118, width: 22, height: 26, rx: 4, fill: '#f0c47a' }));
+      // キラキラ（夢と希望）
+      svg.appendChild(svgEl('text', { x: 64, y: 52, fill: '#ffe3a8', 'font-size': 14 }, '✦'));
+      svg.appendChild(svgEl('text', { x: 248, y: 66, fill: '#ffe3a8', 'font-size': 11 }, '✦'));
+      svg.appendChild(svgEl('text', { x: 84, y: 94, fill: '#c79a5b', 'font-size': 9 }, '✦'));
+    } else if (sceneName === 'building') {
+      // 夜空とそびえ立つダイアゴナルラン
+      svg.appendChild(svgEl('circle', { cx: 262, cy: 36, r: 16, fill: '#ffe3a8', opacity: '0.88' }));
+      svg.appendChild(svgEl('circle', { cx: 256, cy: 32, r: 15, fill: '#120f0b' }));
+      svg.appendChild(svgEl('rect', { x: 108, y: 18, width: 104, height: 124, fill: '#2a2016', stroke: '#f0c47a', 'stroke-width': 2.5 }));
+      // 10F〜1F の窓
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 4; c++) {
+          const lit = r === 0 || (r === 2 && c === 1) || (r === 4 && c === 2);
+          svg.appendChild(svgEl('rect', {
+            x: 120 + c * 22,
+            y: 28 + r * 17,
+            width: 14,
+            height: 10,
+            fill: lit ? '#fde68a' : '#3e3022',
+            opacity: lit ? '0.95' : '0.8'
+          }));
+        }
+      }
+      // 看板ラベル
+      svg.appendChild(svgEl('rect', { x: 76, y: 148, width: 168, height: 22, rx: 4, fill: '#1a140e', stroke: '#f0c47a', 'stroke-width': 1.5 }));
+      svg.appendChild(svgEl('text', { x: 160, y: 163, 'text-anchor': 'middle', fill: '#ffe3a8', 'font-size': 10, 'font-weight': 900 }, 'DIAGONAL RUN  10F'));
+      // 10F の強調矢印（ビル左枠線 x=108 に重ならないよう右寄せ配置）
+      svg.appendChild(svgEl('text', { x: 102, y: 37, 'text-anchor': 'end', fill: '#fde68a', 'font-size': 10, 'font-weight': 900 }, '10F ▶'));
+    } else if (sceneName === 'lecturers') {
+      // 10F に現れた講師陣シルエット 3 人（メガネ・笑顔の圧）
+      const xs = [96, 160, 224];
+      xs.forEach(function (cx, i) {
+        const dy = i === 1 ? -4 : 2;
+        svg.appendChild(svgEl('circle', { cx: cx, cy: 68 + dy, r: 16, fill: '#e5b976' }));
+        svg.appendChild(svgEl('rect', { x: cx - 22, y: 86 + dy, width: 44, height: 58 - dy, rx: 8, fill: i === 1 ? '#573d22' : '#3d2c1c', stroke: '#f0c47a', 'stroke-width': 2 }));
+        // 光るメガネ
+        svg.appendChild(svgEl('rect', { x: cx - 12, y: 63 + dy, width: 9, height: 6, rx: 1, fill: '#fff7d6' }));
+        svg.appendChild(svgEl('rect', { x: cx + 3, y: 63 + dy, width: 9, height: 6, rx: 1, fill: '#fff7d6' }));
+        svg.appendChild(svgEl('line', { x1: cx - 3, y1: 66 + dy, x2: cx + 3, y2: 66 + dy, stroke: '#120f0b', 'stroke-width': 1.5 }));
+      });
+      // 背景にうっすら </HTML> と {CSS}
+      svg.appendChild(svgEl('text', { x: 34, y: 36, fill: '#c79a5b', 'font-size': 12, opacity: '0.45', 'font-weight': 800 }, '<html>'));
+      svg.appendChild(svgEl('text', { x: 242, y: 36, fill: '#c79a5b', 'font-size': 12, opacity: '0.45', 'font-weight': 800 }, '{ CSS }'));
+      svg.appendChild(svgEl('rect', { x: 68, y: 148, width: 184, height: 22, rx: 4, fill: '#1a140e', stroke: '#f0c47a', 'stroke-width': 1.5 }));
+      svg.appendChild(svgEl('text', { x: 160, y: 163, 'text-anchor': 'middle', fill: '#ffe3a8', 'font-size': 10, 'font-weight': 900 }, '脱出条件：HTML & CSS 習得'));
+    } else if (sceneName === 'explosion') {
+      // 爆破されたエレベーター扉
+      svg.appendChild(svgEl('rect', { x: 96, y: 26, width: 128, height: 116, fill: '#2a2016', stroke: '#f0c47a', 'stroke-width': 3 }));
+      svg.appendChild(svgEl('polygon', { points: '104,34 156,34 146,142 104,142', fill: '#3d2f22', stroke: '#a17c47', 'stroke-width': 1.5 }));
+      svg.appendChild(svgEl('polygon', { points: '164,34 216,34 216,142 174,142', fill: '#3d2f22', stroke: '#a17c47', 'stroke-width': 1.5 }));
+      // 爆風ギザギザ
+      svg.appendChild(svgEl('polygon', {
+        points: '160,22 176,56 218,40 198,74 242,88 200,104 222,134 178,120 160,142 142,120 98,134 120,104 78,88 122,74 102,40 144,56',
+        fill: '#f59e0b',
+        stroke: '#fef08a',
+        'stroke-width': 2
+      }));
+      svg.appendChild(svgEl('polygon', {
+        points: '160,46 170,68 194,60 182,82 206,90 182,100 192,118 170,110 160,128 150,110 128,118 138,100 114,90 138,82 126,60 150,68',
+        fill: '#fef08a'
+      }));
+      svg.appendChild(svgEl('text', { x: 160, y: 95, 'text-anchor': 'middle', fill: '#7f1d1d', 'font-size': 17, 'font-weight': 900 }, 'ドカーン!!'));
+      svg.appendChild(svgEl('rect', { x: 96, y: 148, width: 128, height: 22, rx: 4, fill: '#7f1d1d', stroke: '#fca5a5', 'stroke-width': 1.5 }));
+      svg.appendChild(svgEl('text', { x: 160, y: 163, 'text-anchor': 'middle', fill: '#fee2e2', 'font-size': 9.5, 'font-weight': 900 }, 'EV OUT OF ORDER'));
+    } else {
+      // 'stairs'：10F から 1F 出口へ続く非常階段
+      for (let i = 0; i < 6; i++) {
+        svg.appendChild(svgEl('rect', {
+          x: 42 + i * 36,
+          y: 34 + i * 18,
+          width: 48,
+          height: 12,
+          fill: '#4b3722',
+          stroke: '#f0c47a',
+          'stroke-width': 1.8
+        }));
+      }
+      // 1F EXIT 看板
+      svg.appendChild(svgEl('rect', { x: 244, y: 102, width: 52, height: 40, fill: '#065f46', stroke: '#6ee7b7', 'stroke-width': 2 }));
+      svg.appendChild(svgEl('text', { x: 270, y: 120, 'text-anchor': 'middle', fill: '#d1fae5', 'font-size': 9, 'font-weight': 900 }, '1F EXIT'));
+      svg.appendChild(svgEl('text', { x: 270, y: 134, 'text-anchor': 'middle', fill: '#a7f3d0', 'font-size': 8.5, 'font-weight': 800 }, '自宅へ→'));
+      // 階段を降りる受講者
+      svg.appendChild(svgEl('circle', { cx: 68, cy: 14, r: 7, fill: '#fde68a' }));
+      svg.appendChild(svgEl('rect', { x: 60, y: 22, width: 16, height: 14, rx: 3, fill: '#f0c47a' }));
+      // 左上ラベル
+      svg.appendChild(svgEl('text', { x: 20, y: 158, fill: '#ffe3a8', 'font-size': 10, 'font-weight': 900 }, '10F'));
+      svg.appendChild(svgEl('text', { x: 52, y: 158, fill: '#c79a5b', 'font-size': 10, 'font-weight': 800 }, '―― 非常階段で脱出 ――▶'));
+      svg.appendChild(svgEl('text', { x: 224, y: 158, fill: '#6ee7b7', 'font-size': 10, 'font-weight': 900 }, '1F'));
+    }
+
+    mount.appendChild(svg);
+  }
+
+  function stopStoryTyping() {
+    if (storyState.typingTimerId !== null) {
+      global.clearTimeout(storyState.typingTimerId);
+      storyState.typingTimerId = null;
+    }
+    storyState.isTyping = false;
+    const txtEl = $('story-text');
+    if (txtEl) txtEl.classList.remove('is-typing');
+  }
+
+  function completeStoryTyping() {
+    stopStoryTyping();
+    storyState.shownLen = storyState.fullText.length;
+    const txtEl = $('story-text');
+    if (txtEl) {
+      txtEl.textContent = storyState.fullText;
+      txtEl.classList.remove('is-typing');
+    }
+    const hintEl = $('story-tap-hint');
+    if (hintEl) hintEl.classList.add('is-ready');
+  }
+
+  function startStoryTyping(text) {
+    stopStoryTyping();
+    storyState.fullText = String(text || '');
+    storyState.shownLen = 0;
+    storyState.isTyping = true;
+
+    const txtEl = $('story-text');
+    if (txtEl) {
+      txtEl.textContent = '';
+      txtEl.classList.add('is-typing');
+    }
+    const hintEl = $('story-tap-hint');
+    if (hintEl) hintEl.classList.remove('is-ready');
+
+    function step() {
+      if (state.currentScreen !== 'screen-story') {
+        stopStoryTyping();
+        return;
+      }
+      if (storyState.shownLen >= storyState.fullText.length) {
+        completeStoryTyping();
+        return;
+      }
+      storyState.shownLen += 1;
+      const slice = storyState.fullText.slice(0, storyState.shownLen);
+      const lastCh = slice.charAt(slice.length - 1);
+      if (txtEl) txtEl.textContent = slice;
+      // Undertale らしく句読点・改行で少し間を置く
+      const delay = /[、。！？」\n]/.test(lastCh) ? 105 : 34;
+      storyState.typingTimerId = global.setTimeout(step, delay);
+    }
+
+    storyState.typingTimerId = global.setTimeout(step, 40);
+  }
+
   function openStoryScreen(courseKey, startAfter) {
     const storyData = Data.STORY && Data.STORY.intros ? Data.STORY.intros : {};
     const key = courseKey === 'bootstrap' ? 'bootstrap' : 'htmlcss';
@@ -1146,8 +1358,8 @@
     storyState.pages = pages;
     storyState.index = 0;
     storyState.startAfter = !!startAfter;
-    renderStoryPage();
     showScreen('screen-story');
+    renderStoryPage();
   }
 
   function renderStoryPage() {
@@ -1156,11 +1368,9 @@
     const kickerEl = $('story-kicker');
     if (kickerEl) kickerEl.textContent = storyState.courseKey === 'bootstrap' ? 'PROLOGUE / 別館' : 'PROLOGUE / 本館';
     const badgeEl = $('story-floor-badge');
-    if (badgeEl) badgeEl.textContent = page.floorBadge || 'Tech0 ビル 10F';
+    if (badgeEl) badgeEl.textContent = page.floorBadge || 'ダイアゴナルラン 10F';
     const spEl = $('story-speaker');
     if (spEl) spEl.textContent = page.speaker || '';
-    const txtEl = $('story-text');
-    if (txtEl) txtEl.textContent = page.text || '';
     const progEl = $('story-progress');
     if (progEl) progEl.textContent = (storyState.index + 1) + ' / ' + storyState.pages.length;
     const nextBtn = $('btn-story-next');
@@ -1168,9 +1378,29 @@
       const isLast = storyState.index >= storyState.pages.length - 1;
       nextBtn.textContent = isLast ? (storyState.startAfter ? '10F から脱出開始！' : 'タイトルへ戻る') : '次へ';
     }
+
+    // 紙芝居イラスト生成＆フェードイン／爆発シェイク演出
+    renderStoryScene(page.scene || 'door');
+    const frame = $('story-stage-frame');
+    const flash = $('story-flash');
+    if (frame) {
+      frame.classList.remove('is-fade-in', 'is-boom');
+      void frame.offsetWidth;
+      frame.classList.add(page.effect === 'boom' ? 'is-boom' : 'is-fade-in');
+    }
+    if (flash) {
+      flash.classList.remove('is-flashing');
+      if (page.effect === 'boom') {
+        void flash.offsetWidth;
+        flash.classList.add('is-flashing');
+      }
+    }
+
+    startStoryTyping(page.text || '');
   }
 
   function finishStory() {
+    stopStoryTyping();
     if (Achievements) Achievements.markIntroSeen(storyState.courseKey);
     if (storyState.startAfter) {
       startNewGame({ tutorialOnly: false, skipIntro: true });
@@ -1180,6 +1410,11 @@
   }
 
   function nextStoryPage() {
+    // タイプライター途中なら全文を即表示してから、次の操作で次ページへ進む
+    if (storyState.isTyping) {
+      completeStoryTyping();
+      return;
+    }
     if (storyState.index >= storyState.pages.length - 1) {
       finishStory();
       return;
@@ -1235,6 +1470,7 @@
     stopBossTimer();
     stopTotalTimer();
     stopPuzzleLoop();
+    stopStoryTyping();
     state.isRunning = false;
     const bossVp = $('boss-viewport');
     if (bossVp) bossVp.classList.remove('anim-shake');
@@ -2760,7 +2996,14 @@
         }
         const totalFloors = Math.max(1, state.course.length);
         const nextFloorNum = Math.max(1, totalFloors - (state.floorIndex + 1));
-        const floorComments = Data.STORY && Array.isArray(Data.STORY.floorComments) ? Data.STORY.floorComments : [];
+        const fcMap = Data.STORY && Data.STORY.floorComments ? Data.STORY.floorComments : null;
+        const floorComments = fcMap
+          ? Array.isArray(fcMap)
+            ? fcMap
+            : state.courseKey === 'bootstrap'
+              ? fcMap.bootstrap || []
+              : fcMap.htmlcss || []
+          : [];
         const comment = !state.isTutorialOnly && floorComments.length
           ? floorComments[state.floorIndex % floorComments.length]
           : '';
@@ -3887,6 +4130,29 @@
     });
     on('btn-story-skip', 'click', function () {
       safeCall('シナリオスキップ', finishStory);
+    });
+    on('story-dialogue', 'click', function () {
+      safeCall('シナリオ送り', nextStoryPage);
+    });
+    on('story-stage-frame', 'click', function () {
+      safeCall('シナリオ送り', nextStoryPage);
+    });
+    global.addEventListener('keydown', function (e) {
+      if (state.currentScreen !== 'screen-story' || e.repeat) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        safeCall('シナリオスキップ', finishStory);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        const target = e.target;
+        // ボタン等にフォーカスがある時は二重発火を防ぐ
+        if (target && typeof target.closest === 'function' && target.closest('button, a, input, select, textarea')) {
+          return;
+        }
+        e.preventDefault();
+        safeCall('シナリオ送り', nextStoryPage);
+      }
     });
 
     on('btn-home', 'click', returnToTitle);

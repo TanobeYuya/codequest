@@ -4224,27 +4224,29 @@ body {
 }
 
 /* ==================================================================
-   v0.23 追加：Tech0 ビル脱出シナリオ画面 & エンディング枠
+   v0.24 追加：Undertale 風・紙芝居調導入ムービー & エンディング枠
    ================================================================== */
 
 #screen-story:not(.hidden) {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: calc(100vh - 24px);
 }
 
 .story-card {
   width: 100%;
-  max-width: 680px;
+  max-width: 660px;
   margin: 0 auto;
-  background: #ffffff;
-  border-radius: 20px;
-  padding: 26px 24px;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.38);
-  border: 2px solid #cbd5e1;
+  background: #050509;
+  color: #f8fafc;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  border: 3px solid #f0c47a;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .story-header {
@@ -4255,47 +4257,145 @@ body {
   gap: 8px;
 }
 
+.story-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #f0c47a;
+}
+
 .story-floor-badge {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
-  color: #1e3a8a;
-  background: #dbeafe;
-  border: 1px solid #93c5fd;
-  padding: 4px 10px;
+  color: #fde68a;
+  background: rgba(240, 196, 122, 0.12);
+  border: 1px solid rgba(240, 196, 122, 0.55);
+  padding: 3px 10px;
   border-radius: 999px;
 }
 
+.story-stage-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #120f0b;
+  border: 3px solid #ffffff;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.story-scene-mount {
+  width: 100%;
+  height: 100%;
+}
+
+.story-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.story-flash {
+  position: absolute;
+  inset: 0;
+  background: #fef9c3;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.story-stage-frame.is-fade-in {
+  animation: storyFadeIn 0.45s ease both;
+}
+
+.story-stage-frame.is-boom {
+  animation: storyBoomShake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.story-flash.is-flashing {
+  animation: storyFlash 0.5s ease-out both;
+}
+
+@keyframes storyFadeIn {
+  from { opacity: 0.15; filter: brightness(0.75); }
+  to { opacity: 1; filter: brightness(1); }
+}
+
+@keyframes storyFlash {
+  0% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
+@keyframes storyBoomShake {
+  0%, 100% { transform: translate(0, 0); }
+  12% { transform: translate(-8px, 4px); }
+  24% { transform: translate(8px, -5px); }
+  36% { transform: translate(-6px, -3px); }
+  48% { transform: translate(6px, 4px); }
+  62% { transform: translate(-4px, 2px); }
+  76% { transform: translate(3px, -2px); }
+}
+
 .story-dialogue {
-  background: #0f172a;
-  color: #f8fafc;
-  border-radius: 14px;
-  padding: 18px 18px 20px;
-  border: 2px solid #334155;
-  min-height: 150px;
+  position: relative;
+  background: #000000;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 16px 18px 28px;
+  border: 3px solid #ffffff;
+  min-height: 168px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  cursor: pointer;
 }
 
 .story-speaker {
   display: inline-flex;
   align-self: flex-start;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 900;
   color: #fde047;
-  background: rgba(250, 204, 21, 0.14);
-  border: 1px solid rgba(250, 204, 21, 0.45);
-  padding: 2px 10px;
-  border-radius: 999px;
+  letter-spacing: 0.06em;
 }
 
 .story-text {
   margin: 0;
-  font-size: clamp(14px, 3.6vw, 16px);
+  font-family: ui-monospace, 'Hiragino Kaku Gothic ProN', 'Yu Gothic', Meiryo, monospace;
+  font-size: clamp(13.5px, 3.6vw, 16px);
   line-height: 1.75;
   font-weight: 600;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+.story-text.is-typing::after {
+  content: '▌';
+  display: inline-block;
+  margin-left: 2px;
+  color: #fde047;
+  animation: storyCursorBlink 0.7s steps(2, start) infinite;
+}
+
+@keyframes storyCursorBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.story-tap-hint {
+  position: absolute;
+  right: 12px;
+  bottom: 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  opacity: 0.55;
+  transition: opacity 0.2s ease;
+}
+
+.story-tap-hint.is-ready {
+  color: #fde68a;
+  opacity: 1;
 }
 
 .story-footer {
@@ -4307,9 +4407,10 @@ body {
 }
 
 .story-progress {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   font-weight: 800;
-  color: #64748b;
+  color: #c79a5b;
 }
 
 .story-actions {
@@ -4318,10 +4419,47 @@ body {
   flex-wrap: wrap;
 }
 
+.story-btn-ghost {
+  background: transparent;
+  color: #cbd5e1;
+  border: 2px solid #64748b;
+}
+
+.story-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.story-btn-next {
+  background: #f0c47a;
+  color: #120f0b;
+  border: 2px solid #ffe3a8;
+  font-weight: 900;
+}
+
+.story-btn-next:hover {
+  background: #fde68a;
+}
+
+.story-btn-ghost:focus-visible,
+.story-btn-next:focus-visible {
+  outline: 3px solid #fde047;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-stage-frame.is-fade-in,
+  .story-stage-frame.is-boom,
+  .story-flash.is-flashing,
+  .story-text.is-typing::after {
+    animation: none;
+  }
+}
+
 .result-story-box {
   background: #0f172a;
   color: #f8fafc;
-  border: 2px solid #334155;
+  border: 2px solid #f0c47a;
   border-radius: 12px;
   padding: 12px 14px;
   font-size: clamp(12.5px, 3.2vw, 14px);
@@ -4333,23 +4471,24 @@ body {
 }
 
 @media (max-width: 480px) {
-  #screen-story:not(.hidden) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.story-card {
-    padding: 18px 14px;
+  .story-card {
+    padding: 14px 12px;
+    gap: 10px;
   }
 
   .story-dialogue {
-    padding: 14px;
-    min-height: 130px;
+    padding: 12px 12px 26px;
+    min-height: 158px;
   }
 
   .story-actions {
     width: 100%;
     justify-content: flex-end;
+  }
+
+  .story-actions .btn {
+    padding: 8px 12px;
+    font-size: 12.5px;
+    white-space: nowrap;
   }
 }

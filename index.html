@@ -48,9 +48,9 @@
     <!-- 1. タイトル画面 -->
     <section id="screen-title" class="screen screen-title">
       <div class="title-card">
-        <div class="title-badge">PROTOTYPE v0.23</div>
+        <div class="title-badge">PROTOTYPE v0.24</div>
         <h1 class="title-logo">Code<span class="accent">Quest</span></h1>
-        <p class="title-sub">Tech0 ビル 10F からの脱出！HTML / CSS / Bootstrap 学習ゲーム</p>
+        <p class="title-sub">ダイアゴナルラン 10F からの脱出！HTML / CSS / Bootstrap 学習ゲーム</p>
 
         <!-- 周回コース選択 -->
         <div class="course-picker" role="group" aria-label="コース選択">
@@ -92,28 +92,36 @@
           <button id="btn-start" class="btn btn-primary btn-lg" type="button">ゲームスタート</button>
           <button id="btn-open-achievements" class="btn btn-accent" type="button">🏆 アチーブメント <span id="title-ach-badge" class="btn-badge">0/119</span></button>
           <button id="btn-open-ranking" class="btn btn-secondary" type="button">ランキング</button>
-          <button id="btn-open-story" class="btn btn-secondary btn-sm-util" type="button">📖 プロローグ</button>
+          <button id="btn-open-story" class="btn btn-secondary btn-sm-util" type="button">🎬 導入ムービー</button>
           <button id="btn-play-tutorial" class="btn btn-secondary btn-sm-util" type="button">🔰 チュートリアル</button>
         </div>
       </div>
     </section>
 
-    <!-- 1.5. シナリオ画面（Tech0 ビル 10F プロローグ） -->
+    <!-- 1.5. 導入ムービー画面（Undertale 風・紙芝居調） -->
     <section id="screen-story" class="screen hidden">
       <div class="story-card">
         <div class="story-header">
-          <span id="story-kicker" class="floor-kicker">PROLOGUE</span>
-          <span id="story-floor-badge" class="story-floor-badge">Tech0 ビル本館 10F</span>
+          <span id="story-kicker" class="story-kicker">PROLOGUE</span>
+          <span id="story-floor-badge" class="story-floor-badge">Tech0 入り口</span>
         </div>
-        <div class="story-dialogue">
+
+        <div id="story-stage-frame" class="story-stage-frame">
+          <div id="story-scene-mount" class="story-scene-mount" aria-hidden="true"></div>
+          <div id="story-flash" class="story-flash" aria-hidden="true"></div>
+        </div>
+
+        <div id="story-dialogue" class="story-dialogue" title="クリックまたは Enter で進む">
           <div id="story-speaker" class="story-speaker">ナレーション</div>
           <p id="story-text" class="story-text"></p>
+          <span id="story-tap-hint" class="story-tap-hint">クリック / Enter で進む ▾</span>
         </div>
+
         <div class="story-footer">
-          <span id="story-progress" class="story-progress">1 / 4</span>
+          <span id="story-progress" class="story-progress">1 / 5</span>
           <div class="story-actions">
-            <button id="btn-story-skip" class="btn btn-secondary" type="button">スキップ</button>
-            <button id="btn-story-next" class="btn btn-primary" type="button">次へ</button>
+            <button id="btn-story-skip" class="btn story-btn-ghost" type="button">スキップ</button>
+            <button id="btn-story-next" class="btn story-btn-next" type="button">次へ</button>
           </div>
         </div>
       </div>
