@@ -11,12 +11,13 @@ JavaScript は、ブラウザ上で **ユーザー操作に反応し、ゲーム
 | :--- | :--- |
 | `js/boot.js` | CSP 準拠で CSS/JS を `?t=Date.now()` 付きで順番に読み込む起動係 |
 | `js/assets.js` | オブジェクトの見た目定義（今は仮 `■`。将来 `imgUrl` に画像を入れるだけで差替可） |
-| `js/score.js` | 100 点満点スコア計算・S/A/B/C 判定・`localStorage` 読み書き |
+| `js/score.js` | 100 点満点スコア計算・S/A/B/C 判定・`localStorage` 読み書き（サイズ/件数上限付き） |
+| `js/achievements.js` | 各ステージ最大 3 解法のアチーブメント記録・初回チュートリアル管理・2 周目解放 |
 | `js/inspector.js` | パズル画面とボス戦画面で**使い回す**右側コードエディタUIコンポーネント |
-| `data/puzzles.js` | 1F〜4F 基礎パズルの設問データ（ロジックと分離して編集しやすくしている） |
-| `data/puzzles-extra.js` | 5F〜15F 応用・実務トラブルシューティングの設問データ（`Data.FLOORS.push(...)`） |
-| `data/boss.js` | 16F 最終ボス戦 5 フェーズの設問データと勝敗判定 `evaluate()` |
-| `js/main.js` | ゲーム進行・入力・移動ループ・当たり判定・演出・セキュリティ処理 |
+| `data/puzzles.js` | 初回チュートリアル＋1 周目 HTML & CSS パズルプール（18 問・各 3 解法） |
+| `data/puzzles-bootstrap.js` | 2 周目 Bootstrap 5 パズルプール（12 問・各 3 解法・CDN 不要） |
+| `data/boss.js` | 10F ボス戦プール（1 周目 HTML/CSS 5 種＋2 周目 Bootstrap 4 種・各 3 解法） |
+| `js/main.js` | ゲーム進行・ランダム抽選・入力・移動ループ・当たり判定・演出・セキュリティ処理 |
 
 ---
 

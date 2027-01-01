@@ -8,22 +8,22 @@ HTML & CSS の基礎（自己紹介 LP 作成済み程度）を学んだ方向�
 
 ## 特徴
 
-- **全 16 階層の段階的カリキュラム（15 パズル＋最終ボス 5 フェーズ＝計 20 問）**
-  - **Chapter 1（1F〜4F・基礎）**：`img src` 岩→鍵／空白橋→`font-size`／閉じタグ忘れ／存在しないプロパティ
-  - **Chapter 2（5F〜8F・HTML属性＆基本法則）**：`button disabled`／`display: none` vs `visibility: hidden` vs `opacity: 0`・コメントアウト／`input type="password"` 可視化／`flex` + `gap`・`space-between`
-  - **Chapter 3（9F〜12F・レイアウト・変形・透過）**：`overflow: hidden` 洪水封鎖／`white-space: nowrap` 折り返し橋／`transform: rotate(90deg)` ハシゴ／`pointer-events: none` 透明膜
-  - **Chapter 4（13F〜15F・実務デバッグ）**：CSS 詳細度（`#id` vs `.class`）／`box-sizing: border-box` カラム落ち／複合バグ（`position: static`＋セミコロン抜け）
-  - **FINAL（16F・最終ボス戦 5 フェーズ）**：ハンマー・大鎌・レーザー（`overflow` / 鏡反射）・呪膜（`pointer-events` / `z-index`）・反撃ビーム
-- **チャプター別ステージ選択＆クリア進捗保存**（`localStorage`）
+- **全 10 階層（パズル 9 問＋ボス 1 戦）＆挑戦ごとにランダム出題**
+  - **初回限定チュートリアル**：初めてプレイするときのみ **1F（1ステージ目）** がチュートリアル固定（2F〜9F ランダム 8 問＋10F ボス）。2回目以降はランダム 9 問＋ボス 1 戦（タイトル画面からチュートリアル再プレイも可）
+  - **1周目：HTML & CSS 編**：全 18 問のパズルプールから毎回ランダム抽選＋専用ボス戦（5 フェーズプール：攻撃 4 種から 2 種＋トドメ 1 種）
+  - **2周目：Bootstrap 5 編**：1周目をクリアすると解放。外部 CDN を使わず CSP 準拠で全 12 問の Bootstrap 5 パズルプール＋専用ボス戦に挑戦可能
+- **各ステージ最大 3 解法＆アチーブメント機能**
+  - すべてのステージ・ボスフェーズに最大 3 通りの解法を用意（全 40 ステージ・119 解法）
+  - どの解法でクリアしたかを `localStorage` へ自動記録し、**アチーブメント画面**（コース別フィルタ・達成率・解法ヒント付き）から後から見返せる
 - **世界法則（全ステージ共通）**
-  - `opacity: 0`：透明になるだけ（存在・当たり判定は残る）
-  - `display: none`：存在そのものが消滅（描画も当たり判定も消える）
+  - `opacity: 0` / `opacity-0`：透明になるだけ（存在・当たり判定は残る）
+  - `display: none` / `d-none`：存在そのものが消滅（描画も当たり判定も消える）
 - **難易度選択**
   - **Easy**：4 択形式（即時反映・回数無制限）
   - **Normal**：コード内ドロップダウン（反映 3 回まで無料・超過 HP-1）
   - **Hard**：ベースコード自由入力（反映 3 回まで無料・超過 HP-1）
 - **スマホ対応・ランキング**
-  - バーチャル十字キー / タップ選択 / `localStorage` ローカルランキング（100 点満点・S/A/B/C 判定）
+  - バーチャル十字キー / タップ選択 / 320px 幅対応 / `localStorage` ローカルランキング（100 点満点・S/A/B/C 判定・コース表示）
 
 ## ファイル構成
 
@@ -33,19 +33,20 @@ HTML & CSS の基礎（自己紹介 LP 作成済み程度）を学んだ方向�
 ├── .github/
 │   ├── dependabot.yml  # GitHub Actions 週次更新 PR（無料 SCA）
 │   └── workflows/      # CodeQL（SAST）・Security CI（構文/静的/Trivy/PRレビュー）
-├── index.html          # エントリポイント（CSP・Referrer-Policy 設定済み）
+├── index.html          # エントリポイント（CSP・Referrer-Policy・アチーブメント画面）
 ├── css/
-│   └── style.css       # 全画面・ステージ・スマホレスポンシブスタイル
+│   └── style.css       # 全画面・ステージ・アチーブメント・スマホレスポンシブスタイル
 ├── js/
 │   ├── boot.js         # 外部ブートローダー（CSP準拠・キャッシュ対策）
 │   ├── assets.js       # オブジェクト見た目定義（後から画像差し替え可能）
 │   ├── score.js        # スコア計算・ランキング保存リポジトリ
+│   ├── achievements.js # 解法アチーブメント・周回解放・チュートリアル進行管理
 │   ├── inspector.js    # パズル・ボス戦共通の右側インスペクタUI
-│   └── main.js         # ゲーム進行・移動・当たり判定・演出制御
+│   └── main.js         # ゲーム進行・ランダム出題・当たり判定・演出・アチーブメント画面制御
 ├── data/
-│   ├── puzzles.js      # 1F〜4F 基礎パズル定義データ
-│   ├── puzzles-extra.js # 5F〜15F 応用・実務パズル定義データ
-│   └── boss.js         # 16F 最終ボス戦 5 フェーズ定義データ
+│   ├── puzzles.js      # 初回チュートリアル＋1周目 HTML & CSS パズルプール（18問・各3解法）
+│   ├── puzzles-bootstrap.js # 2周目 Bootstrap 5 パズルプール（12問・各3解法・CDN不要）
+│   └── boss.js         # 10F ボス戦プール（1周目 HTML/CSS 5種＋2周目 Bootstrap 4種・各3解法）
 └── docs/
     ├── ideas.md        # カリキュラム案・ギミックアイデア集
     ├── bug-log.md      # 過去不具合の原因と再発防止チェックリスト

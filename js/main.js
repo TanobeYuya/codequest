@@ -1,28 +1,22 @@
 /**
- * CodeQuest（仮） v0.21
- * 全16階層（15パズル＋16F最終ボス5フェーズ＝計20問）＆チャプター別ステージ選択対応
- * セキュリティ強化（CSP準拠・CSS許可リストサニタイザ・localStorage検証強化・CodeQL 0件化）
- * 各関数には初学者向けの解説コメント（何のために・どう動くか）を記載している。
- * （1F 岩→鍵 / 2F 空白橋→文字サイズ / 3F passage.html閉じタグ忘れ / 4F 壊れた信号機 / 5F ボス）
- * パズル反映回数制限（Normal/Hard は「反映する」3回まで／超過HP-1、Easy は即時反映＆無限）
+ * CodeQuest（仮） v0.22
+ * --------------------------------------------------------------------
+ * - 基本構成：9パズル＋1ボス戦（全10階層）／挑戦ごとに問題プールからランダム抽選
+ *   （1周目 HTML&CSS：パズル18問＋ボス5種 ／ 2周目 Bootstrap 5：パズル12問＋ボス4種）
+ * - 初回プレイ：1F がチュートリアル固定＋2F〜9F ランダム8問＋10F ボス（計10階層）
+ * - 周回システム：1周目 HTML & CSS（クリアで2周目 Bootstrap 5 解放）
+ * - 解法アチーブメント：各ステージ最大3解法を記録し、アチーブメント画面で見返せる
+ * - セキュリティ原則：CSP準拠、textContent のみで DOM 生成、CSS 許可リスト適用
  */
 (function (global) {
   const CodeQuest = global.CodeQuest;
   const Assets = CodeQuest.Assets;
   const Score = CodeQuest.Score;
   const Inspector = CodeQuest.Inspector;
+  const Achievements = CodeQuest.Achievements;
   const Data = CodeQuest.Data || {};
 
-  const FLOORS = Data.FLOORS || [];
-  const BOSS_PHASES = Data.BOSS_PHASES || [];
-
-  // 全16階層コースを data/puzzles.js + data/puzzles-extra.js から動的生成し、最後にボス戦を置く
-  const COURSE = FLOORS.map(function (_floor, idx) {
-    return { type: 'puzzle', floorIndex: idx };
-  }).concat([{ type: 'boss' }]);
-  const TOTAL_FLOORS = COURSE.length;
   const PUZZLE_FREE_APPLIES = 3;
-
   const MAX_HP = 3;
   const BOSS_TIME_BY_DIFF = {
     easy: 35,
@@ -34,6 +28,10 @@
     normal: 'Normal',
     hard: 'Hard'
   };
+  const COURSE_LABELS = {
+    htmlcss: '1周目 HTML/CSS',
+    bootstrap: '2周目 Bootstrap'
+  };
 
   // 仮想ステージ論理サイズ
   const STAGE_W = 400;
@@ -43,7 +41,7 @@
   const PLAYER_SPEED = 135;
 
   // ------------------------------------------------------------------
-  // 共通ユーティリティ（シャッフル・自由コード解析）
+  // 共通ユーティリティ（シャッフル・安全な HTML/CSS/Bootstrap 解析）
   // ------------------------------------------------------------------
   function shuffleArray(list) {
     const arr = Array.prototype.slice.call(list || []);
@@ -58,11 +56,6 @@
 
   /**
    * 【セキュリティ対策】CSSコメント（/* ... *\/）を変化がなくなるまで繰り返し除去する。
-   * ※ JSDoc 内の `*\/` は、このコメント自体が途中で閉じられたと誤認されるのを防ぐエスケープ。
-   * なぜループが必要か？
-   *   1回だけの .replace() だと、`//*x*\/`＋`*a*\/` のような細工文字列で
-   *   1パス目に `/*a*\/` が再構成されて残る恐れがある（CodeQL: incomplete-multi-character-sanitization）。
-   *   そのため do...while で「前後の文字列が完全に同じになる」まで繰り返す。
    */
   function stripCssComments(code) {
     let current = String(code || '');
@@ -76,9 +69,6 @@
 
   /**
    * 【セキュリティ対策】HTMLコメント（<!-- ... -->）を変化がなくなるまで繰り返し除去する。
-   * 例: `<<!--x-->!--y-->` を1回置換すると外側の `<!--y-->` が新しく組み上がって残るため、
-   * 置換結果が安定するまで do...while で再置換する（2パス目で `''` になる）。
-   * ※ 単独の不完全な `<!--` / `-->` / `<!-->` は残り得るが、描画は textContent のみのため無害。
    */
   function stripHtmlComments(code) {
     let current = String(code || '');
@@ -91,8 +81,7 @@
   }
 
   /**
-   * 【セキュリティ対策】HTMLタグ（<...>）を変化がなくなるまで繰り返し除去し、
-   * 最後に残った孤立した `<` `>` も取り除いて純粋なテキストだけにする。
+   * 【セキュリティ対策】HTMLタグ（<...>）を変化がなくなるまで繰り返し除去する。
    */
   function stripHtmlTags(code) {
     let current = String(code || '');
@@ -104,21 +93,12 @@
     return current.replace(/[<>]/g, '');
   }
 
-  /**
-   * CSSテキストから最初の `{ ... }` ブロックの中身（宣言リスト）を取り出す。
-   * ブロックが無い場合はそのまま返す（Hardモードで宣言だけ書いた場合にも対応）。
-   */
   function extractCssDeclarations(code) {
     const noComments = stripCssComments(code);
     const braceMatch = noComments.match(/\{([^}]*)\}/);
     return (braceMatch ? braceMatch[1] : noComments).trim();
   }
 
-  /**
-   * 複数セレクタを含むCSS（例: `.lamp-red { ... } .lamp-blue { ... }`）から、
-   * 指定セレクタ（例: `.lamp-red`）に一致する全ブロックの宣言を順番に結合して返す。
-   * 複数ブロックある場合に後勝ちで反映させるための仕組み。
-   */
   function extractCssForSelector(code, selector) {
     const noComments = stripCssComments(code);
     const target = String(selector || '').trim().toLowerCase();
@@ -138,14 +118,15 @@
 
   /**
    * 【セキュリティ対策：許可リスト（Allowlist）】
-   * プレイヤーがCSS自由入力（Hardモード）やコードの貼付（NormalモードのCtrl+V等）で指定できる
-   * 安全なCSSプロパティの一覧。ここに無いプロパティは無視される。
-   * Object.freeze() で実行中の誤変更を防ぐ。
    */
   const SAFE_CSS_PROPS = Object.freeze({
     display: true,
     opacity: true,
     visibility: true,
+    overflow: true,
+    'overflow-x': true,
+    'overflow-y': true,
+    'white-space': true,
     color: true,
     background: true,
     'background-color': true,
@@ -181,8 +162,10 @@
     transform: true,
     'transform-origin': true,
     'justify-content': true,
+    'justify-self': true,
     'align-items': true,
     'align-content': true,
+    'align-self': true,
     'flex-direction': true,
     'flex-wrap': true,
     gap: true,
@@ -196,27 +179,13 @@
     'box-shadow': true,
     'text-shadow': true,
     cursor: true,
-    overflow: true,
-    'white-space': true,
-    'word-break': true,
     'pointer-events': true,
-    'box-sizing': true
+    'box-sizing': true,
+    'word-break': true
   });
 
-  /**
-   * 【セキュリティ対策：危険なCSS値の拒否リスト】
-   * - `\`            : CSSエスケープ（例: \75 rl()）による検査すり抜け対策
-   * - `url(` 等      : 外部サーバーへの画像読込を悪用した情報送信（Exfiltration）対策
-   * - `expression(`  : 古いブラウザ向けのスクリプト実行構文対策
-   * - `@import` 等   : 外部CSS読込や疑似プロトコル実行対策
-   */
   const UNSAFE_CSS_VALUE_RE = /\\|url\s*\(|image-set\s*\(|cross-fade\s*\(|element\s*\(|expression\s*\(|src\s*\(|paint\s*\(|@import|javascript:|vbscript:/i;
 
-  /**
-   * 【セキュリティ対策】ユーザー入力CSSを検証しながら1プロパティずつ安全に適用する。
-   * 生の `el.style.cssText += ...` を使わず、`setProperty()` と許可リストを通すことで、
-   * 外部通信（url()）や画面乗っ取り（position: fixed）を防ぐ。
-   */
   function applySafeCssDeclarations(el, declStr) {
     if (!el || !declStr) return;
     const clean = stripCssComments(declStr);
@@ -227,25 +196,18 @@
       const colonIdx = item.indexOf(':');
       if (colonIdx <= 0) continue;
       const prop = item.slice(0, colonIdx).trim().toLowerCase();
-      // 許可リストに含まれないプロパティは適用しない（hasOwnPropertyでprototype衝突も回避）
       if (!Object.prototype.hasOwnProperty.call(SAFE_CSS_PROPS, prop)) continue;
-      // 末尾の !important は取り除き、ゲーム側の制御を破壊されないようにする
       const val = item
         .slice(colonIdx + 1)
         .replace(/\s*!important\s*$/i, '')
         .trim();
-      // セミコロン抜け（改行／空白越しに次の宣言 prop: が混入）は無効として弾く
+      // セミコロン抜け（改行／空白越しに次の宣言 prop: が混入）や危険CSS値を弾く
       if (!val || /[\r\n]\s*[a-z-]+\s*:|\s+[a-z][a-z-]+\s*:/i.test(val) || UNSAFE_CSS_VALUE_RE.test(val)) continue;
-      // position: fixed / sticky はステージ外へ飛び出して画面を覆えるため拒否する
       if (prop === 'position' && !/^(static|relative|absolute)$/i.test(val)) continue;
       el.style.setProperty(prop, val);
     }
   }
 
-  /**
-   * CSS宣言文字列の中から、指定プロパティの「最後（後勝ち）の値」を取得する。
-   * セミコロン抜け（改行越しに次の宣言が混入）は実描画と同様に無効扱いとする。
-   */
   function extractLastCssValue(declStr, propName) {
     const clean = stripCssComments(declStr);
     const target = String(propName || '').trim().toLowerCase();
@@ -269,14 +231,95 @@
     return last;
   }
 
-  /** HTML文字列の <img> タグから src 属性の値を取り出す（CodeQL対策でループ除去を使用） */
+  /**
+   * 詳細度（#id > .class > tag）と後勝ち順を考慮して最終CSSプロパティ値を解決する。
+   */
+  function resolveSpecificityCss(rawCss, meta) {
+    const clean = stripCssComments(rawCss);
+    const blockRe = /([^{}]+)\{([^}]*)\}/g;
+    const winners = Object.create(null);
+    let order = 0;
+    let m;
+
+    function calcMatchScore(sel) {
+      const s = String(sel || '').trim().toLowerCase();
+      if (!s) return null;
+      // 擬似クラス・属性セレクタ・結合子を含む未対応セレクタは誤マッチ防止のため弾く
+      if (/[:[\]\s>+~]/.test(s)) return null;
+      const idMatches = s.match(/#([a-z0-9_-]+)/g) || [];
+      const clsMatches = s.match(/\.([a-z0-9_-]+)/g) || [];
+      const tagMatch = s.match(/^[a-z][a-z0-9-]*/);
+      for (let i = 0; i < idMatches.length; i++) {
+        if (idMatches[i].slice(1) !== String(meta.id || '').toLowerCase()) return null;
+      }
+      for (let j = 0; j < clsMatches.length; j++) {
+        if ((meta.classes || []).indexOf(clsMatches[j].slice(1)) < 0) return null;
+      }
+      if (tagMatch && tagMatch[0] !== String(meta.tag || '').toLowerCase()) return null;
+      if (idMatches.length === 0 && clsMatches.length === 0 && !tagMatch) return null;
+      return idMatches.length * 10000 + clsMatches.length * 100 + (tagMatch ? 1 : 0);
+    }
+
+    while ((m = blockRe.exec(clean)) !== null) {
+      const selectors = m[1].split(',');
+      const decls = m[2].split(';');
+      selectors.forEach(function (sel) {
+        const score = calcMatchScore(sel);
+        if (score === null) return;
+        decls.forEach(function (d) {
+          const ci = d.indexOf(':');
+          if (ci <= 0) return;
+          const prop = d.slice(0, ci).trim().toLowerCase();
+          if (!Object.prototype.hasOwnProperty.call(SAFE_CSS_PROPS, prop)) return;
+          const val = d.slice(ci + 1).replace(/\s*!important\s*$/i, '').trim();
+          if (!val || /[\r\n]\s*[a-z-]+\s*:|\s+[a-z][a-z-]+\s*:/i.test(val) || UNSAFE_CSS_VALUE_RE.test(val)) return;
+          order += 1;
+          const prev = winners[prop];
+          if (!prev || score > prev.score || (score === prev.score && order > prev.order)) {
+            winners[prop] = { score: score, order: order, val: val };
+          }
+        });
+      });
+    }
+
+    const out = Object.create(null);
+    Object.keys(winners).forEach(function (k) {
+      out[k] = winners[k].val;
+    });
+    return out;
+  }
+
+  /** 色文字列が緑系か簡易判定する */
+  function isGreenColorValue(val) {
+    const v = String(val || '').trim().toLowerCase();
+    if (!v) return false;
+    if (/^(green|lime|emerald|seagreen|forestgreen|mediumseagreen)$/.test(v)) return true;
+    const hex = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (hex) {
+      const h = hex[1].length === 3
+        ? hex[1][0] + hex[1][0] + hex[1][1] + hex[1][1] + hex[1][2] + hex[1][2]
+        : hex[1];
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      return g >= 100 && g > r + 25 && g > b + 20;
+    }
+    const rgb = v.match(/rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i);
+    if (rgb) {
+      const r = Number(rgb[1]);
+      const g = Number(rgb[2]);
+      const b = Number(rgb[3]);
+      return g >= 100 && g > r + 25 && g > b + 20;
+    }
+    return false;
+  }
+
   function extractImgSrc(code) {
     const noComments = stripHtmlComments(code);
     const m = noComments.match(/<img\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]+)["']?/i);
     return m ? m[1].trim() : '';
   }
 
-  /** HTML文字列からタグとコメントを除いた中身テキストを安全に取り出す */
   function extractInnerText(code, fallback) {
     const noComments = stripHtmlComments(code).trim();
     const m = noComments.match(/>([^<]*)</);
@@ -319,15 +362,9 @@
   function isValidBridgeShape(text) {
     const trimmed = String(text || '').replace(/\s+/g, '');
     if (!trimmed) return false;
-    // 連続する長音符・ハイフン・罫線横棒など「橋の形状」の文字のみ許可
     return /^[ー\-－―─━=＝_＿]+$/.test(trimmed);
   }
 
-  /**
-   * プレイヤー入力HTMLの先頭タグ名・属性・内部テキストを解析する。
-   * attrs に Object.create(null) を使うのは、`__proto__` や `constructor` など
-   * Object.prototype 由来のプロパティ名と衝突するのを防ぐため（Prototype Pollution対策）。
-   */
   function parseHtmlTag(code) {
     const cleaned = stripHtmlComments(code).trim();
     const tagMatch = cleaned.match(/<([a-zA-Z0-9-]+)([^>]*?)(\/?)>/);
@@ -351,6 +388,30 @@
     }
     result.innerText = extractInnerText(cleaned, '');
     return result;
+  }
+
+  function parseHtmlClasses(code) {
+    const parsed = parseHtmlTag(code);
+    const raw = parsed && parsed.attrs && parsed.attrs.class ? String(parsed.attrs.class) : '';
+    if (!raw.trim()) return [];
+    return raw
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+  }
+
+  function hasClass(code, className) {
+    const target = String(className || '').trim().toLowerCase();
+    if (!target) return false;
+    return parseHtmlClasses(code).indexOf(target) >= 0;
+  }
+
+  function isCommentedOut(code) {
+    const raw = String(code || '').trim();
+    if (!raw) return false;
+    if (raw.indexOf('<!--') < 0 || raw.indexOf('-->') < 0) return false;
+    return stripHtmlComments(raw).trim() === '';
   }
 
   function renderImageHtmlState(el, htmlCode, opts) {
@@ -409,149 +470,6 @@
     return raw.split(/\s+/).indexOf(className) >= 0;
   }
 
-  /**
-   * 6F用：HTML全体が `<!-- ... -->` でコメントアウトされているか判定する。
-   */
-  function isHtmlCommentedOut(code) {
-    const trimmed = String(code || '').trim();
-    if (!trimmed) return false;
-    return /^<!--[\s\S]*-->$/.test(trimmed) && stripHtmlComments(trimmed).trim() === '';
-  }
-
-  /**
-   * 13F用：CSS詳細度（id数, class数, tag数）と出現順（後勝ち）を考慮して
-   * 対象要素に最終的に適用されるプロパティ値を解決するヘルパー。
-   */
-  function resolveSpecificityCss(rawCss, meta) {
-    const clean = stripCssComments(rawCss);
-    const blockRe = /([^{}]+)\{([^}]*)\}/g;
-    const winners = Object.create(null);
-    let order = 0;
-    let m;
-
-    function calcMatchScore(sel) {
-      const s = String(sel || '').trim().toLowerCase();
-      if (!s) return null;
-      // 擬似クラス・属性セレクタ・結合子を含む未対応セレクタは誤マッチ防止のため弾く
-      if (/[:[\]\s>+~]/.test(s)) return null;
-      const idMatches = s.match(/#([a-z0-9_-]+)/g) || [];
-      const clsMatches = s.match(/\.([a-z0-9_-]+)/g) || [];
-      const tagMatch = s.match(/^[a-z][a-z0-9-]*/);
-      for (let i = 0; i < idMatches.length; i++) {
-        if (idMatches[i].slice(1) !== String(meta.id || '').toLowerCase()) return null;
-      }
-      for (let j = 0; j < clsMatches.length; j++) {
-        if ((meta.classes || []).indexOf(clsMatches[j].slice(1)) < 0) return null;
-      }
-      if (tagMatch && tagMatch[0] !== String(meta.tag || '').toLowerCase()) return null;
-      if (idMatches.length === 0 && clsMatches.length === 0 && !tagMatch) return null;
-      return idMatches.length * 10000 + clsMatches.length * 100 + (tagMatch ? 1 : 0);
-    }
-
-    while ((m = blockRe.exec(clean)) !== null) {
-      const selectors = m[1].split(',');
-      const decls = m[2].split(';');
-      selectors.forEach(function (sel) {
-        const score = calcMatchScore(sel);
-        if (score === null) return;
-        decls.forEach(function (d) {
-          const ci = d.indexOf(':');
-          if (ci <= 0) return;
-          const prop = d.slice(0, ci).trim().toLowerCase();
-          const val = d.slice(ci + 1).replace(/\s*!important\s*$/i, '').trim();
-          // セミコロン抜けや危険なCSS値（url() 等）は無視する
-          if (!val || /\n\s*[a-z-]+\s*:/i.test(val) || UNSAFE_CSS_VALUE_RE.test(val)) return;
-          order += 1;
-          const prev = winners[prop];
-          if (!prev || score > prev.score || (score === prev.score && order > prev.order)) {
-            winners[prop] = { score: score, order: order, val: val };
-          }
-        });
-      });
-    }
-
-    const out = Object.create(null);
-    Object.keys(winners).forEach(function (k) {
-      out[k] = winners[k].val;
-    });
-    return out;
-  }
-
-  /** 色文字列（red / green / #16a34a 等）を簡易的に緑系か判定する */
-  function isGreenColorValue(val) {
-    const v = String(val || '').trim().toLowerCase();
-    if (!v) return false;
-    if (/^(green|lime|emerald|seagreen|forestgreen|mediumseagreen)$/.test(v)) return true;
-    const hex = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-    if (hex) {
-      const h = hex[1].length === 3
-        ? hex[1][0] + hex[1][0] + hex[1][1] + hex[1][1] + hex[1][2] + hex[1][2]
-        : hex[1];
-      const r = parseInt(h.slice(0, 2), 16);
-      const g = parseInt(h.slice(2, 4), 16);
-      const b = parseInt(h.slice(4, 6), 16);
-      return g >= 100 && g > r + 25 && g > b + 20;
-    }
-    const rgb = v.match(/rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i);
-    if (rgb) {
-      const r = Number(rgb[1]);
-      const g = Number(rgb[2]);
-      const b = Number(rgb[3]);
-      return g >= 100 && g > r + 25 && g > b + 20;
-    }
-    return false;
-  }
-
-  /** 11F用：transform: rotate(...) の角度が垂直かつ極端に縮小されていないか判定する */
-  function isVerticalRotation(cssDecl) {
-    const tf = extractLastCssValue(cssDecl, 'transform');
-    const scRe = /scale(?:3d|X|Y|Z)?\(\s*([^)]*)\)/gi;
-    let sc;
-    while ((sc = scRe.exec(tf)) !== null) {
-      const args = sc[1].split(',');
-      for (let i = 0; i < args.length; i++) {
-        const n = Math.abs(parseFloat(args[i]));
-        if (Number.isFinite(n) && n < 0.4) return false;
-      }
-    }
-    const m = tf.match(/rotate\(\s*(-?[0-9.]+)deg\s*\)/i);
-    if (!m) return false;
-    const deg = parseFloat(m[1]);
-    if (!Number.isFinite(deg)) return false;
-    const norm = ((deg % 180) + 180) % 180;
-    return norm >= 80 && norm <= 100;
-  }
-
-  /** 15F用：CSS末尾セミコロン抜けを壊れたまま判定する厳格宣言パーサ */
-  function hasValidBgGreen(cssDecl) {
-    const val = extractLastCssValue(cssDecl, 'background-color');
-    return isGreenColorValue(val);
-  }
-
-  function isButtonUnlocked(htmlCode) {
-    const parsed = parseHtmlTag(htmlCode);
-    if (parsed.tag !== 'button') return false;
-    const attrs = parsed.attrs || Object.create(null);
-    return (
-      !Object.prototype.hasOwnProperty.call(attrs, 'disabled') &&
-      !Object.prototype.hasOwnProperty.call(attrs, 'enabled') &&
-      !Object.prototype.hasOwnProperty.call(attrs, 'readonly')
-    );
-  }
-
-  function parsePxValue(val, fallback) {
-    const m = String(val || '').match(/^(-?[0-9.]+)px$/i);
-    if (!m) return fallback;
-    const n = parseFloat(m[1]);
-    return Number.isFinite(n) ? n : fallback;
-  }
-
-  /**
-   * 3F（passage.html）のHTMLを先頭から走査し、
-   * `.wall` と `.gate` の開始タグ・閉じタグが正しく対応しているか判定する。
-   * - wallClosed: `.gate` より前に `.wall` が同じタグ名で閉じられているか
-   * - gateClosed: `.gate` 自身も正しく閉じられているか
-   */
   function evaluateUnclosedWallHtml(htmlCode) {
     const cleaned = stripHtmlComments(htmlCode);
     const tokenRe = /<(\/?)([a-zA-Z0-9-]+)([^>]*?)(\/?)>/g;
@@ -594,12 +512,10 @@
           if (isSelfClose) lastInvalid = 'self-close';
           continue;
         }
-
         if (isSelfClose) {
           if (tag === wallTag) lastInvalid = 'self-close';
           continue;
         }
-
         if (isClose) {
           if (depth === 0) {
             extraMismatch = true;
@@ -660,27 +576,42 @@
   }
 
   const CodeHelpers = {
+    stripCssComments: stripCssComments,
+    stripHtmlComments: stripHtmlComments,
     extractCss: extractCssDeclarations,
+    extractCssForSelector: extractCssForSelector,
+    extractLastCssValue: extractLastCssValue,
     extractImgSrc: extractImgSrc,
     extractInnerText: extractInnerText,
     parseHtmlTag: parseHtmlTag,
-    evaluateUnclosedWallHtml: evaluateUnclosedWallHtml
+    parseHtmlClasses: parseHtmlClasses,
+    hasClass: hasClass,
+    isCommentedOut: isCommentedOut,
+    evaluateUnclosedWallHtml: evaluateUnclosedWallHtml,
+    resolveSpecificityCss: resolveSpecificityCss,
+    isGreenColorValue: isGreenColorValue,
+    isGlassOpened: function () {
+      return !!puzzle.glassOpened;
+    }
   };
   CodeQuest.CodeHelpers = CodeHelpers;
 
   // ------------------------------------------------------------------
-  // ゲーム全体ステート
+  // ゲーム全体ステート（動的コース生成・周回・アチーブメント連動）
   // ------------------------------------------------------------------
   const state = {
+    courseKey: 'htmlcss', // 'htmlcss' | 'bootstrap'
+    isTutorialOnly: false,
     difficulty: 'normal',
+    course: [],           // 今回のランで抽選された全10階層（または単体チュートリアル）
+    bossPhases: [],       // 今回のボス戦で抽選された3フェーズ
     floorIndex: 0,
     hp: MAX_HP,
-    bossHp: BOSS_PHASES.length,
+    bossHp: 3,
     bossPhaseIndex: 0,
     challengeClearedCount: 0,
     mistakeCount: 0,
     floorsCleared: 0,
-    isPracticeJump: false,
     startTimeMs: 0,
     totalTimerId: null,
     bossTimerId: null,
@@ -688,9 +619,11 @@
     bossTimerMax: 25,
     bossLastTickMs: 0,
     currentScreen: 'screen-title',
+    achFilter: 'all',
     isRunning: false,
     lastResult: null,
     scoreSaved: false,
+    runDiscoveries: [],
     timeouts: []
   };
 
@@ -700,8 +633,8 @@
     py: 0,
     hasKey: false,
     doorOpen: false,
-    bridgeLowered: false,
     glassOpened: false,
+    evalState: null,
     selectedObjId: null,
     selectedTabKey: 'html',
     usedAssist: false,
@@ -741,100 +674,65 @@
   let puzzleInspector = null;
   let bossInspector = null;
 
-  function isPuzzleObjDisplayNone(objId) {
-    const css = extractCssDeclarations(puzzle.appliedValues[objId + ':css'] || '');
-    return /display\s*:\s*none/i.test(css);
-  }
+  // ------------------------------------------------------------------
+  // ランダムコース生成（毎回9パズル抽選＋1ボス戦、初回は1Fチュートリアル固定）
+  // ------------------------------------------------------------------
+  function buildCourseForRun(courseKey, tutorialOnly) {
+    if (tutorialOnly && Data.TUTORIAL) {
+      return [{ type: 'puzzle', floorData: Data.TUTORIAL }];
+    }
 
-  function isPuzzleObjTransparent(objId) {
-    const css = extractCssDeclarations(puzzle.appliedValues[objId + ':css'] || '');
-    const m = css.match(/opacity\s*:\s*([0-9.]+)/i);
-    return !!(m && parseFloat(m[1]) <= 0.1);
-  }
+    const steps = [];
+    if (courseKey === 'bootstrap') {
+      const pool = Array.isArray(Data.BOOTSTRAP_PUZZLES) ? Data.BOOTSTRAP_PUZZLES : [];
+      shuffleArray(pool)
+        .slice(0, 9)
+        .forEach(function (p) {
+          steps.push({ type: 'puzzle', floorData: p });
+        });
+      steps.push({ type: 'boss', courseKey: 'bootstrap' });
+      return steps;
+    }
 
-  function hasPuzzlePendingDiff() {
-    const keys = {};
-    Object.keys(puzzle.values).forEach(function (k) {
-      keys[k] = true;
-    });
-    Object.keys(puzzle.appliedValues).forEach(function (k) {
-      keys[k] = true;
-    });
-    return Object.keys(keys).some(function (k) {
-      return puzzle.values[k] !== puzzle.appliedValues[k];
-    });
-  }
-
-  function updatePuzzleApplyBadge() {
-    const el = $('puzzle-apply-status');
-    if (!el) return;
-    if (state.difficulty === 'easy') {
-      el.className = 'puzzle-apply-chip hidden';
-      el.textContent = '';
-    } else if (puzzle.applyLeft <= 0) {
-      el.textContent = '反映 0（次HP-1）';
-      el.className = 'puzzle-apply-chip is-danger';
+    const hcPool = Array.isArray(Data.HTML_CSS_PUZZLES) ? Data.HTML_CSS_PUZZLES : [];
+    const needTutorialFirst = !!(Achievements && !Achievements.isTutorialCompleted() && Data.TUTORIAL);
+    if (needTutorialFirst) {
+      steps.push({ type: 'puzzle', floorData: Data.TUTORIAL });
+      shuffleArray(hcPool)
+        .slice(0, 8)
+        .forEach(function (p) {
+          steps.push({ type: 'puzzle', floorData: p });
+        });
     } else {
-      el.textContent = '反映 ' + puzzle.applyLeft + '/' + PUZZLE_FREE_APPLIES;
-      el.className = 'puzzle-apply-chip' + (puzzle.hasPendingChanges ? ' is-pending' : '');
+      shuffleArray(hcPool)
+        .slice(0, 9)
+        .forEach(function (p) {
+          steps.push({ type: 'puzzle', floorData: p });
+        });
     }
+    steps.push({ type: 'boss', courseKey: 'htmlcss' });
+    return steps;
   }
 
-  function applyPuzzleChanges() {
-    if (state.isRunning || !puzzle.floorData) return;
-    if (state.difficulty === 'easy') {
-      puzzle.appliedValues = Object.assign({}, puzzle.values);
-      puzzle.hasPendingChanges = false;
-      syncPuzzleVisuals();
-      return;
+  function buildBossPhasesForRun(courseKey) {
+    const map = Data.BOSS_PHASES_BY_COURSE || {};
+    const pool = Array.isArray(map[courseKey]) ? map[courseKey] : Data.BOSS_PHASES || [];
+    const attacks = pool.filter(function (ph) {
+      return !ph.isFinisher;
+    });
+    const finishers = pool.filter(function (ph) {
+      return !!ph.isFinisher;
+    });
+    const picked = shuffleArray(attacks).slice(0, 2);
+    if (finishers.length > 0) {
+      picked.push(finishers[0]);
     }
-
-    if (!hasPuzzlePendingDiff()) {
-      setFeedback($('stage-feedback'), '変更がありません。', 'info');
-      return;
-    }
-
-    let penaltyTriggered = false;
-    if (puzzle.applyLeft > 0) {
-      puzzle.applyLeft -= 1;
-    } else {
-      penaltyTriggered = true;
-      state.hp = Math.max(0, state.hp - 1);
-      state.mistakeCount += 1;
-      updateHud();
-      puzzle.applyLeft = PUZZLE_FREE_APPLIES - 1;
-    }
-
-    puzzle.appliedValues = Object.assign({}, puzzle.values);
-    puzzle.hasPendingChanges = false;
-    const isDead = penaltyTriggered && state.hp <= 0;
-    if (isDead) state.isRunning = true;
-
-    syncPuzzleVisuals();
-    updatePuzzleApplyBadge();
-    renderPuzzleInspector();
-
-    if (isDead) {
-      setFeedback($('stage-feedback'), 'HP が 0 になった…', 'fail');
-      schedule(function () {
-        finishGame(false);
-      }, 950);
-      return;
-    }
-
-    if (penaltyTriggered) {
-      setFeedback(
-        $('stage-feedback'),
-        'HP -1（残りHP ' + state.hp + '）反映しました（残り ' + puzzle.applyLeft + '）',
-        'fail'
-      );
-    } else if (puzzle.applyLeft === 0) {
-      setFeedback($('stage-feedback'), '反映しました（次は HP-1 / 回数+2）', 'info');
-    } else {
-      setFeedback($('stage-feedback'), '反映しました（残り ' + puzzle.applyLeft + '）', 'success');
-    }
+    return picked.length ? picked : pool.slice(0, 3);
   }
 
+  // ------------------------------------------------------------------
+  // 共通DOM / タイマー / 通知ヘルパー
+  // ------------------------------------------------------------------
   function $(id) {
     return document.getElementById(id);
   }
@@ -925,6 +823,428 @@
     });
   }
 
+  function getElapsedSec() {
+    if (!state.startTimeMs) return 0;
+    return Math.max(0, Math.floor((Date.now() - state.startTimeMs) / 1000));
+  }
+
+  function updateHud() {
+    const totalFloors = Math.max(1, state.course.length);
+    const floorNum = Math.min(state.floorIndex + 1, totalFloors);
+    const courseChip = $('hud-course');
+    if (courseChip) {
+      if (state.isTutorialOnly) {
+        courseChip.textContent = '🔰 チュートリアル';
+        courseChip.className = 'hud-chip hud-course is-tutorial';
+      } else {
+        courseChip.textContent = COURSE_LABELS[state.courseKey] || '1周目 HTML/CSS';
+        courseChip.className =
+          'hud-chip hud-course' + (state.courseKey === 'bootstrap' ? ' is-bootstrap' : '');
+      }
+    }
+    const floorChip = $('hud-floor');
+    if (floorChip) {
+      floorChip.textContent = state.isTutorialOnly ? 'TUTORIAL' : floorNum + 'F / ' + totalFloors + 'F';
+    }
+    const diffChip = $('hud-diff');
+    if (diffChip) diffChip.textContent = DIFF_LABELS[state.difficulty] || 'Normal';
+
+    let hpDots = '';
+    for (let i = 0; i < MAX_HP; i++) {
+      hpDots += i < state.hp ? '●' : '○';
+    }
+    const hpChip = $('hud-hp');
+    if (hpChip) hpChip.textContent = 'HP ' + hpDots;
+    const timeChip = $('hud-time');
+    if (timeChip) timeChip.textContent = Score.formatTime(getElapsedSec());
+
+    const buffsEl = $('hud-buffs');
+    if (buffsEl) buffsEl.innerHTML = '';
+  }
+
+  function showScreen(screenId) {
+    if (screenId !== 'screen-stage') stopPuzzleLoop();
+    if (screenId !== 'screen-boss') stopBossTimer();
+
+    state.currentScreen = screenId;
+    const screens = [
+      'screen-title',
+      'screen-stage',
+      'screen-boss',
+      'screen-result',
+      'screen-ranking-only',
+      'screen-achievements'
+    ];
+    screens.forEach(function (id) {
+      const el = $(id);
+      if (el) el.classList.toggle('hidden', id !== screenId);
+    });
+
+    const showHeader = screenId === 'screen-stage' || screenId === 'screen-boss';
+    const header = $('game-header');
+    if (header) header.classList.toggle('hidden', !showHeader);
+    global.scrollTo(0, 0);
+  }
+
+  function setFeedback(el, msg, type) {
+    if (!el) return;
+    el.textContent = msg || '';
+    el.className = 'stage-feedback' + (type ? ' is-' + type : '');
+  }
+
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function recordStageSolution(stageId, solutionId) {
+    if (!Achievements || !stageId || !solutionId) return null;
+    const res = Achievements.recordSolution(stageId, solutionId);
+    if (res && res.recorded && res.solution) {
+      state.runDiscoveries.push({
+        stageId: stageId,
+        stageTitle: res.stageTitle,
+        solutionTitle: res.solution.title,
+        isNew: res.isNew
+      });
+    }
+    return res;
+  }
+
+  // ------------------------------------------------------------------
+  // タイトル画面メタ更新（2周目解放状態・チュートリアル案内・達成率）
+  // ------------------------------------------------------------------
+  function refreshTitleUI() {
+    const bsUnlocked = !!(Achievements && Achievements.isBootstrapUnlocked());
+    const tutDone = !!(Achievements && Achievements.isTutorialCompleted());
+    if (!bsUnlocked && state.courseKey === 'bootstrap') {
+      state.courseKey = 'htmlcss';
+    }
+
+    const btnHc = $('btn-course-htmlcss');
+    const btnBs = $('btn-course-bootstrap');
+    const bsKicker = $('bs-course-kicker');
+    const bsMeta = $('bs-course-meta');
+    const noteEl = $('title-course-note');
+    const achBadge = $('title-ach-badge');
+
+    if (btnHc) btnHc.classList.toggle('is-active', state.courseKey === 'htmlcss');
+    if (btnBs) {
+      btnBs.classList.toggle('is-locked', !bsUnlocked);
+      btnBs.classList.toggle('is-active', bsUnlocked && state.courseKey === 'bootstrap');
+    }
+    if (bsKicker) bsKicker.textContent = bsUnlocked ? '2周目 🔓 解放済' : '2周目 🔒';
+    if (bsMeta) bsMeta.textContent = bsUnlocked ? 'BS5 パズル9問＋ボス1戦' : '1周目クリアで解放';
+
+    if (noteEl) {
+      if (state.courseKey === 'bootstrap') {
+        noteEl.textContent = '2周目 Bootstrap 5 編：12問プールから毎回ランダム9問＋専用ボス！';
+      } else if (!tutDone) {
+        noteEl.textContent = '🔰 初回プレイ時は 1F がチュートリアル固定、2F〜9F がランダム出題になります。';
+      } else {
+        noteEl.textContent = '挑戦ごとに18問プールからランダム9問＋ボスが出題されます（最大3解法を記録）。';
+      }
+    }
+
+    if (achBadge && Achievements) {
+      const stats = Achievements.getStats('all');
+      achBadge.textContent = stats.foundSolutions + '/' + stats.totalSolutions;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // タブデータ初期化
+  // ------------------------------------------------------------------
+  function initTabData(targetStore, objId, tab) {
+    const key = objId + ':' + tab.key;
+    if (tab.readOnly) {
+      targetStore.values[key] = tab.readOnlyCode || tab.initialCode || '';
+      return;
+    }
+    targetStore.values[key] = tab.initialCode || '';
+    targetStore.slotValues[key] = {};
+    targetStore.shuffledOptions[key] = {};
+    if (Array.isArray(tab.template)) {
+      tab.template.forEach(function (part) {
+        if (part && typeof part === 'object' && part.id) {
+          targetStore.slotValues[key][part.id] = part.initial;
+          targetStore.shuffledOptions[key][part.id] = shuffleArray(part.options);
+        }
+      });
+      if (state.difficulty !== 'hard') {
+        targetStore.values[key] = Inspector.buildCodeFromTemplate(tab, targetStore.slotValues[key]);
+      }
+    }
+    targetStore.shuffledChoices[key] = shuffleArray(tab.choices || []);
+  }
+
+  // ------------------------------------------------------------------
+  // パズル状態ヘルパー（反映回数制限・CSSチェック）
+  // ------------------------------------------------------------------
+  function isPuzzleObjDisplayNone(objId) {
+    const css = extractCssDeclarations(puzzle.appliedValues[objId + ':css'] || '');
+    return extractLastCssValue(css, 'display').toLowerCase() === 'none';
+  }
+
+  function isPuzzleObjTransparent(objId) {
+    const css = extractCssDeclarations(puzzle.appliedValues[objId + ':css'] || '');
+    const op = parseFloat(extractLastCssValue(css, 'opacity'));
+    return Number.isFinite(op) && op <= 0.1;
+  }
+
+  function hasPuzzlePendingDiff() {
+    const keys = {};
+    Object.keys(puzzle.values).forEach(function (k) {
+      keys[k] = true;
+    });
+    Object.keys(puzzle.appliedValues).forEach(function (k) {
+      keys[k] = true;
+    });
+    return Object.keys(keys).some(function (k) {
+      return puzzle.values[k] !== puzzle.appliedValues[k];
+    });
+  }
+
+  function updatePuzzleApplyBadge() {
+    const el = $('puzzle-apply-status');
+    if (!el) return;
+    if (state.difficulty === 'easy') {
+      el.className = 'puzzle-apply-chip hidden';
+      el.textContent = '';
+    } else if (puzzle.applyLeft <= 0) {
+      el.textContent = '反映 0（次HP-1）';
+      el.className = 'puzzle-apply-chip is-danger';
+    } else {
+      el.textContent = '反映 ' + puzzle.applyLeft + '/' + PUZZLE_FREE_APPLIES;
+      el.className = 'puzzle-apply-chip' + (puzzle.hasPendingChanges ? ' is-pending' : '');
+    }
+  }
+
+  function applyPuzzleChanges() {
+    if (state.isRunning || !puzzle.floorData) return;
+    if (state.difficulty === 'easy') {
+      puzzle.appliedValues = Object.assign({}, puzzle.values);
+      puzzle.hasPendingChanges = false;
+      syncPuzzleVisuals();
+      return;
+    }
+
+    if (!hasPuzzlePendingDiff()) {
+      setFeedback($('stage-feedback'), '変更がありません。', 'info');
+      return;
+    }
+
+    let penaltyTriggered = false;
+    if (puzzle.applyLeft > 0) {
+      puzzle.applyLeft -= 1;
+    } else {
+      penaltyTriggered = true;
+      state.hp = Math.max(0, state.hp - 1);
+      state.mistakeCount += 1;
+      updateHud();
+      puzzle.applyLeft = PUZZLE_FREE_APPLIES - 1;
+    }
+
+    puzzle.appliedValues = Object.assign({}, puzzle.values);
+    puzzle.hasPendingChanges = false;
+    const isDead = penaltyTriggered && state.hp <= 0;
+    if (isDead) state.isRunning = true;
+
+    syncPuzzleVisuals();
+    updatePuzzleApplyBadge();
+    renderPuzzleInspector();
+
+    if (isDead) {
+      setFeedback($('stage-feedback'), 'HP が 0 になった…', 'fail');
+      schedule(function () {
+        finishGame(false);
+      }, 950);
+      return;
+    }
+
+    if (penaltyTriggered) {
+      setFeedback(
+        $('stage-feedback'),
+        'HP -1（残りHP ' + state.hp + '）反映しました（残り ' + puzzle.applyLeft + '）',
+        'fail'
+      );
+    } else if (puzzle.applyLeft === 0) {
+      setFeedback($('stage-feedback'), '反映しました（次は HP-1 / 回数+2）', 'info');
+    } else {
+      setFeedback($('stage-feedback'), '反映しました（残り ' + puzzle.applyLeft + '）', 'success');
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // ゲーム開始・進行
+  // ------------------------------------------------------------------
+  function startNewGame(opts) {
+    clearScheduled();
+    stopBossTimer();
+    stopTotalTimer();
+    stopPuzzleLoop();
+
+    const tutorialOnly = !!(opts && opts.tutorialOnly);
+    state.isTutorialOnly = tutorialOnly;
+    if (!tutorialOnly && state.courseKey === 'bootstrap' && Achievements && !Achievements.isBootstrapUnlocked()) {
+      state.courseKey = 'htmlcss';
+    }
+
+    state.course = buildCourseForRun(state.courseKey, tutorialOnly);
+    state.bossPhases = buildBossPhasesForRun(state.courseKey);
+    state.floorIndex = 0;
+    state.hp = MAX_HP;
+    state.bossHp = state.bossPhases.length;
+    state.bossPhaseIndex = 0;
+    state.challengeClearedCount = 0;
+    state.mistakeCount = 0;
+    state.floorsCleared = 0;
+    state.startTimeMs = Date.now();
+    state.isRunning = false;
+    state.lastResult = null;
+    state.scoreSaved = false;
+    state.runDiscoveries = [];
+
+    state.totalTimerId = global.setInterval(updateHud, 1000);
+    updateHud();
+    openCurrentFloor();
+  }
+
+  function returnToTitle() {
+    clearScheduled();
+    stopBossTimer();
+    stopTotalTimer();
+    stopPuzzleLoop();
+    state.isRunning = false;
+    const bossVp = $('boss-viewport');
+    if (bossVp) bossVp.classList.remove('anim-shake');
+    refreshTitleUI();
+    showScreen('screen-title');
+  }
+
+  function openCurrentFloor() {
+    clearScheduled();
+    stopBossTimer();
+    stopPuzzleLoop();
+    state.isRunning = false;
+
+    if (state.hp <= 0) {
+      finishGame(false);
+      return;
+    }
+
+    const step = state.course[state.floorIndex];
+    if (!step) {
+      if (state.isTutorialOnly) {
+        returnToTitle();
+      } else {
+        finishGame(true);
+      }
+      return;
+    }
+
+    updateHud();
+
+    if (step.type === 'puzzle') {
+      if (!step.floorData) {
+        finishGame(true);
+        return;
+      }
+      safeCall('パズル画面遷移', function () {
+        startPuzzleStage(step.floorData, { keepApplies: false });
+      });
+    } else if (step.type === 'boss') {
+      safeCall('ボス戦開始', startBossBattle);
+    }
+  }
+
+  function advanceFloor() {
+    state.floorsCleared += 1;
+    state.floorIndex += 1;
+    openCurrentFloor();
+  }
+
+  // ------------------------------------------------------------------
+  // パズル画面（全5メカニクス対応）
+  // ------------------------------------------------------------------
+  function startPuzzleStage(floorData, opts) {
+    stopPuzzleLoop();
+    clearScheduled();
+
+    const keepApplies = !!(opts && opts.keepApplies);
+    state.isRunning = false;
+    puzzle.floorData = floorData;
+    puzzle.px = floorData.puzzle.startPos.x;
+    puzzle.py = floorData.puzzle.startPos.y;
+    puzzle.hasKey = false;
+    puzzle.doorOpen = false;
+    puzzle.glassOpened = false;
+    puzzle.evalState = null;
+    puzzle.cars = [0, 100, 200, 300];
+    puzzle.carEls = [];
+    puzzle.lockedMessageCooldown = 0;
+    puzzle.selectedTabKey = 'html';
+    puzzle.values = {};
+    puzzle.appliedValues = {};
+    puzzle.hasPendingChanges = false;
+    if (!keepApplies) {
+      puzzle.usedAssist = false;
+      puzzle.hintsRevealed = 0;
+      puzzle.applyLeft = PUZZLE_FREE_APPLIES;
+    }
+    puzzle.slotValues = {};
+    puzzle.shuffledOptions = {};
+    puzzle.shuffledChoices = {};
+
+    floorData.puzzle.objects.forEach(function (obj) {
+      if (Array.isArray(obj.tabs)) {
+        obj.tabs.forEach(function (tab) {
+          initTabData(puzzle, obj.id, tab);
+        });
+      }
+    });
+    puzzle.appliedValues = Object.assign({}, puzzle.values);
+
+    const modeBadge = $('stage-mode-badge');
+    if (modeBadge) {
+      modeBadge.textContent = floorData.isTutorial ? '🔰 チュートリアル' : floorData.kicker || 'パズル';
+      modeBadge.className = 'mode-badge';
+    }
+    const missionEl = $('stage-mission');
+    if (missionEl) missionEl.textContent = floorData.title + '：' + floorData.puzzle.mission;
+    const keyStatusEl = $('puzzle-key-status');
+    if (keyStatusEl) {
+      keyStatusEl.textContent = floorData.mechanic === 'door-key' ? '状態：鍵なし' : '';
+    }
+    updatePuzzleApplyBadge();
+
+    setFeedback(
+      $('stage-feedback'),
+      keepApplies
+        ? '初期配置に戻しました。'
+        : state.difficulty === 'easy'
+          ? 'オブジェクトを選んで変更しよう（解法は最大3通り！）。'
+          : '編集して「反映」で適用（3回まで／解法は最大3通り！）',
+      'info'
+    );
+
+    showScreen('screen-stage');
+    buildPuzzleStageDOM(floorData);
+    const defaultId = floorData.puzzle.defaultSelectedObjId || floorData.puzzle.objects[0].id;
+    selectPuzzleObject(defaultId, false);
+
+    puzzle.lastFrameMs = performance.now();
+    puzzle.rafId = global.requestAnimationFrame(puzzleTick);
+  }
+
+  function findPuzzleObject(objId) {
+    if (!puzzle.floorData) return null;
+    return (
+      puzzle.floorData.puzzle.objects.find(function (o) {
+        return o.id === objId;
+      }) || null
+    );
+  }
+
   function showSignPopup(signWrap, signDef, text, tagName) {
     if (!signWrap) return;
     signWrap.classList.remove('anim-sign-bump');
@@ -947,13 +1267,10 @@
     const sx = signDef ? signDef.x : 0;
     const sy = signDef ? signDef.y : 0;
     const sh = signDef ? signDef.h : 38;
-
-    // 縦位置：上半分なら看板の下、下半分なら看板の上に出してステージ内に収める
     const topPx = sy < STAGE_H * 0.5 ? Math.min(STAGE_H - 44, sy + sh + 6) : Math.max(6, sy - 42);
     bubble.style.top = (topPx / STAGE_H) * 100 + '%';
     bubble.style.bottom = 'auto';
 
-    // 横位置：左右端の看板では内側へ寄せてはみ出し防止
     if (sx < STAGE_W * 0.35) {
       bubble.style.left = '8px';
       bubble.style.right = 'auto';
@@ -978,369 +1295,6 @@
     }, 2800);
   }
 
-  function getElapsedSec() {
-    if (!state.startTimeMs) return 0;
-    return Math.max(0, Math.floor((Date.now() - state.startTimeMs) / 1000));
-  }
-
-  function updateHud() {
-    const floorNum = Math.min(state.floorIndex + 1, TOTAL_FLOORS);
-    $('hud-floor').textContent = floorNum + 'F / ' + TOTAL_FLOORS + 'F';
-    $('hud-diff').textContent = DIFF_LABELS[state.difficulty] || 'Normal';
-
-    let hpDots = '';
-    for (let i = 0; i < MAX_HP; i++) {
-      hpDots += i < state.hp ? '●' : '○';
-    }
-    $('hud-hp').textContent = 'HP ' + hpDots;
-    $('hud-time').textContent = Score.formatTime(getElapsedSec());
-
-    const buffsEl = $('hud-buffs');
-    if (buffsEl) buffsEl.innerHTML = '';
-  }
-
-  function showScreen(screenId) {
-    if (screenId !== 'screen-stage') stopPuzzleLoop();
-    if (screenId !== 'screen-boss') stopBossTimer();
-
-    state.currentScreen = screenId;
-    const screens = [
-      'screen-title',
-      'screen-stage-select',
-      'screen-stage',
-      'screen-boss',
-      'screen-result',
-      'screen-ranking-only'
-    ];
-    screens.forEach(function (id) {
-      const el = $(id);
-      if (el) el.classList.toggle('hidden', id !== screenId);
-    });
-
-    const showHeader =
-      screenId !== 'screen-title' &&
-      screenId !== 'screen-ranking-only' &&
-      screenId !== 'screen-result';
-    $('game-header').classList.toggle('hidden', !showHeader);
-    global.scrollTo(0, 0);
-  }
-
-  function setFeedback(el, msg, type) {
-    if (!el) return;
-    el.textContent = msg || '';
-    el.className = 'stage-feedback' + (type ? ' is-' + type : '');
-  }
-
-  function rectsOverlap(a, b) {
-    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-  }
-
-  // ------------------------------------------------------------------
-  // タブデータ初期化（readOnly タブ対応）
-  // ------------------------------------------------------------------
-  function initTabData(targetStore, objId, tab) {
-    const key = objId + ':' + tab.key;
-    if (tab.readOnly) {
-      targetStore.values[key] = tab.readOnlyCode || tab.initialCode || '';
-      return;
-    }
-    targetStore.values[key] = tab.initialCode || '';
-    targetStore.slotValues[key] = {};
-    targetStore.shuffledOptions[key] = {};
-    if (Array.isArray(tab.template)) {
-      tab.template.forEach(function (part) {
-        if (part && typeof part === 'object' && part.id) {
-          targetStore.slotValues[key][part.id] = part.initial;
-          targetStore.shuffledOptions[key][part.id] = shuffleArray(part.options);
-        }
-      });
-      targetStore.values[key] = Inspector.buildCodeFromTemplate(tab, targetStore.slotValues[key]);
-    }
-    targetStore.shuffledChoices[key] = shuffleArray(tab.choices || []);
-  }
-
-  // ------------------------------------------------------------------
-  // ゲーム開始・進行
-  // ------------------------------------------------------------------
-  function startNewGame() {
-    startFromFloorIndex(0);
-  }
-
-  function startFromFloorIndex(startIdx) {
-    clearScheduled();
-    stopBossTimer();
-    stopTotalTimer();
-    stopPuzzleLoop();
-
-    state.floorIndex = Math.max(0, Math.min(COURSE.length - 1, startIdx || 0));
-    state.hp = MAX_HP;
-    state.bossHp = BOSS_PHASES.length;
-    state.bossPhaseIndex = 0;
-    state.challengeClearedCount = 0;
-    state.mistakeCount = 0;
-    state.isPracticeJump = state.floorIndex > 0;
-    state.floorsCleared = 0;
-    state.startTimeMs = Date.now();
-    state.isRunning = false;
-    state.lastResult = null;
-    state.scoreSaved = false;
-
-    state.totalTimerId = global.setInterval(updateHud, 1000);
-    updateHud();
-    openCurrentFloor();
-  }
-
-  /**
-   * ステージ選択画面（チャプター別一覧・クリア進捗マーク付き）を構築する。
-   */
-  function openStageSelectScreen() {
-    const container = $('stage-select-list');
-    if (!container) return;
-    container.innerHTML = '';
-
-    const clearedIds = Score.ProgressRepository ? Score.ProgressRepository.getClearedIds() : [];
-    const groups = [];
-    const groupMap = Object.create(null);
-
-    FLOORS.forEach(function (floorData, idx) {
-      const ch = floorData.chapter || 'Chapter 1: HTML & CSS の基礎';
-      if (!groupMap[ch]) {
-        groupMap[ch] = { name: ch, items: [] };
-        groups.push(groupMap[ch]);
-      }
-      groupMap[ch].items.push({ floorData: floorData, idx: idx });
-    });
-
-    groups.forEach(function (group) {
-      const sec = document.createElement('div');
-      sec.className = 'stage-select-chapter';
-
-      const heading = document.createElement('h3');
-      heading.className = 'stage-select-heading';
-      heading.textContent = group.name;
-      sec.appendChild(heading);
-
-      const grid = document.createElement('div');
-      grid.className = 'stage-select-grid';
-
-      group.items.forEach(function (entry) {
-        const fd = entry.floorData;
-        const isCleared = clearedIds.indexOf(fd.id) >= 0;
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'stage-card' + (isCleared ? ' is-cleared' : '');
-
-        const top = document.createElement('div');
-        top.className = 'stage-card-top';
-        const num = document.createElement('span');
-        num.className = 'stage-card-floor';
-        num.textContent = (entry.idx + 1) + 'F';
-        top.appendChild(num);
-        if (isCleared) {
-          const badge = document.createElement('span');
-          badge.className = 'stage-cleared-badge';
-          badge.textContent = 'CLEAR';
-          top.appendChild(badge);
-        }
-
-        const title = document.createElement('div');
-        title.className = 'stage-card-title';
-        title.textContent = fd.title;
-
-        const sub = document.createElement('div');
-        sub.className = 'stage-card-kicker';
-        sub.textContent = fd.kicker || '';
-
-        card.appendChild(top);
-        card.appendChild(title);
-        card.appendChild(sub);
-        card.addEventListener('click', function () {
-          safeCall('ステージ開始', function () {
-            startFromFloorIndex(entry.idx);
-          });
-        });
-        grid.appendChild(card);
-      });
-
-      sec.appendChild(grid);
-      container.appendChild(sec);
-    });
-
-    // 最終ボスカード
-    const bossSec = document.createElement('div');
-    bossSec.className = 'stage-select-chapter';
-    const bossHeading = document.createElement('h3');
-    bossHeading.className = 'stage-select-heading';
-    bossHeading.textContent = 'FINAL: 総合ボス戦（全5フェーズ）';
-    bossSec.appendChild(bossHeading);
-
-    const bossCleared = clearedIds.indexOf('final-boss') >= 0;
-    const bossCard = document.createElement('button');
-    bossCard.type = 'button';
-    bossCard.className = 'stage-card stage-card-boss' + (bossCleared ? ' is-cleared' : '');
-    const bTop = document.createElement('div');
-    bTop.className = 'stage-card-top';
-    const bNum = document.createElement('span');
-    bNum.className = 'stage-card-floor';
-    bNum.textContent = TOTAL_FLOORS + 'F BOSS';
-    bTop.appendChild(bNum);
-    if (bossCleared) {
-      const bb = document.createElement('span');
-      bb.className = 'stage-cleared-badge';
-      bb.textContent = 'CLEAR';
-      bTop.appendChild(bb);
-    }
-    const bTitle = document.createElement('div');
-    bTitle.className = 'stage-card-title';
-    bTitle.textContent = 'BUG DRAGON 決戦（全5フェーズ）';
-    const bSub = document.createElement('div');
-    bSub.className = 'stage-card-kicker';
-    bSub.textContent = 'ハンマー / 大鎌 / レーザー / 呪膜 / 反撃ビーム';
-    bossCard.appendChild(bTop);
-    bossCard.appendChild(bTitle);
-    bossCard.appendChild(bSub);
-    bossCard.addEventListener('click', function () {
-      safeCall('ボス戦開始', function () {
-        startFromFloorIndex(COURSE.length - 1);
-      });
-    });
-    bossSec.appendChild(bossCard);
-    container.appendChild(bossSec);
-
-    showScreen('screen-stage-select');
-  }
-
-  function returnToTitle() {
-    clearScheduled();
-    stopBossTimer();
-    stopTotalTimer();
-    stopPuzzleLoop();
-    state.isRunning = false;
-    const bossVp = $('boss-viewport');
-    if (bossVp) bossVp.classList.remove('anim-shake');
-    showScreen('screen-title');
-  }
-
-  function openCurrentFloor() {
-    clearScheduled();
-    stopBossTimer();
-    stopPuzzleLoop();
-    state.isRunning = false;
-
-    if (state.hp <= 0) {
-      finishGame(false);
-      return;
-    }
-
-    const step = COURSE[state.floorIndex];
-    if (!step) {
-      finishGame(true);
-      return;
-    }
-
-    updateHud();
-
-    if (step.type === 'puzzle') {
-      const floorData = FLOORS[step.floorIndex];
-      if (!floorData) {
-        finishGame(true);
-        return;
-      }
-      safeCall('パズル画面遷移', function () {
-        startPuzzleStage(floorData, { keepApplies: false });
-      });
-    } else if (step.type === 'boss') {
-      safeCall('ボス戦開始', startBossBattle);
-    }
-  }
-
-  function advanceFloor() {
-    state.floorsCleared += 1;
-    state.floorIndex += 1;
-    openCurrentFloor();
-  }
-
-  // ------------------------------------------------------------------
-  // 探索＆オブジェクト選択パズル（Normal/Hard は「反映する」3回制限）
-  // ------------------------------------------------------------------
-  function startPuzzleStage(floorData, opts) {
-    stopPuzzleLoop();
-    clearScheduled();
-
-    const keepApplies = !!(opts && opts.keepApplies);
-    state.isRunning = false;
-    puzzle.floorData = floorData;
-    puzzle.px = floorData.puzzle.startPos.x;
-    puzzle.py = floorData.puzzle.startPos.y;
-    puzzle.hasKey = false;
-    puzzle.doorOpen = false;
-    puzzle.bridgeLowered = false;
-    puzzle.glassOpened = false;
-    puzzle.cars = [0, 100, 200, 300];
-    puzzle.carEls = [];
-    puzzle.lockedMessageCooldown = 0;
-    puzzle.selectedTabKey = 'html';
-    puzzle.usedAssist = false;
-    puzzle.hintsRevealed = 0;
-    puzzle.values = {};
-    puzzle.appliedValues = {};
-    puzzle.hasPendingChanges = false;
-    if (!keepApplies) {
-      puzzle.applyLeft = PUZZLE_FREE_APPLIES;
-    }
-    puzzle.slotValues = {};
-    puzzle.shuffledOptions = {};
-    puzzle.shuffledChoices = {};
-
-    floorData.puzzle.objects.forEach(function (obj) {
-      if (Array.isArray(obj.tabs)) {
-        obj.tabs.forEach(function (tab) {
-          initTabData(puzzle, obj.id, tab);
-        });
-      }
-    });
-    puzzle.appliedValues = Object.assign({}, puzzle.values);
-
-    const modeBadge = $('stage-mode-badge');
-    if (modeBadge) {
-      modeBadge.textContent = 'パズル';
-      modeBadge.className = 'mode-badge';
-    }
-    const missionEl = $('stage-mission');
-    if (missionEl) missionEl.textContent = floorData.puzzle.mission;
-    const keyStatusEl = $('puzzle-key-status');
-    if (keyStatusEl) keyStatusEl.textContent = floorData.id === 'f1-img-src' ? '状態：鍵なし' : '';
-    updatePuzzleApplyBadge();
-
-    setFeedback(
-      $('stage-feedback'),
-      keepApplies
-        ? '初期配置に戻しました。'
-        : state.difficulty === 'easy'
-          ? 'オブジェクトを選んで変更しよう。'
-          : '編集して「反映」で適用（3回まで）',
-      'info'
-    );
-
-    // 先に画面を切り替えて currentScreen を確定させてからループ起動
-    showScreen('screen-stage');
-    buildPuzzleStageDOM(floorData);
-    const defaultId = floorData.puzzle.defaultSelectedObjId || floorData.puzzle.objects[0].id;
-    selectPuzzleObject(defaultId, false);
-
-    puzzle.lastFrameMs = performance.now();
-    puzzle.rafId = global.requestAnimationFrame(puzzleTick);
-  }
-
-  function findPuzzleObject(objId) {
-    if (!puzzle.floorData) return null;
-    return (
-      puzzle.floorData.puzzle.objects.find(function (o) {
-        return o.id === objId;
-      }) || null
-    );
-  }
-
   function buildPuzzleStageDOM(floorData) {
     const vp = $('stage-viewport');
     vp.innerHTML = '';
@@ -1348,10 +1302,11 @@
     const inner = document.createElement('div');
     inner.className = 'puzzle-stage-inner';
 
-    const stageId = floorData.id;
+    const mech = floorData.mechanic;
+    const sceneType = floorData.sceneType || '';
 
-    // フロア背景（2Fは谷 left:34% width:24% に完全整合）
-    if (stageId === 'f2-font-size') {
+    // 背景演出
+    if (mech === 'bridge-valley' || sceneType === 'bs-bridge') {
       const grassL = document.createElement('div');
       grassL.className = 'puzzle-bg-grass';
       grassL.style.left = '0%';
@@ -1377,7 +1332,7 @@
       inner.appendChild(grassR);
       inner.appendChild(pathL);
       inner.appendChild(pathR);
-    } else if (stageId === 'f3-unclosed-tag') {
+    } else if (mech === 'unclosed-wall') {
       const topCap = document.createElement('div');
       topCap.className = 'puzzle-wall-cap puzzle-wall-cap-top';
       const bottomCap = document.createElement('div');
@@ -1389,74 +1344,59 @@
       inner.appendChild(topCap);
       inner.appendChild(bottomCap);
       inner.appendChild(voidPit);
-    } else if (stageId === 'f4-signal-color') {
+    } else if (mech === 'traffic-signal') {
       const road = document.createElement('div');
       road.className = 'puzzle-bg-road';
       const cw = document.createElement('div');
       cw.className = 'puzzle-bg-crosswalk';
       inner.appendChild(road);
       inner.appendChild(cw);
-    } else if (stageId === 'f5-disabled-bridge') {
-      const river = document.createElement('div');
-      river.className = 'puzzle-bg-valley puzzle-f5-river';
-      river.id = 'puzzle-f5-river';
-      river.textContent = '川';
-      const deck = document.createElement('div');
-      deck.className = 'puzzle-f5-deck';
-      deck.id = 'puzzle-f5-deck';
-      deck.textContent = '跳ね橋';
-      inner.appendChild(river);
-      inner.appendChild(deck);
-    } else if (stageId === 'f10-nowrap-bridge' || stageId === 'f14-border-box-floor') {
-      const gL = document.createElement('div');
-      gL.className = 'puzzle-bg-grass';
-      gL.style.left = '0%';
-      gL.style.width = stageId === 'f10-nowrap-bridge' ? '28%' : '23%';
-      const gR = document.createElement('div');
-      gR.className = 'puzzle-bg-grass';
-      gR.style.left = stageId === 'f10-nowrap-bridge' ? '74%' : '79%';
-      gR.style.width = stageId === 'f10-nowrap-bridge' ? '26%' : '21%';
-      const vBg = document.createElement('div');
-      vBg.className = 'puzzle-bg-valley';
-      vBg.id = 'puzzle-valley-bg';
-      vBg.style.left = stageId === 'f10-nowrap-bridge' ? '28%' : '23%';
-      vBg.style.width = stageId === 'f10-nowrap-bridge' ? '46%' : '56%';
-      vBg.textContent = '深い谷';
-      inner.appendChild(gL);
-      inner.appendChild(vBg);
-      inner.appendChild(gR);
-    } else if (stageId === 'f11-rotate-ladder') {
+    } else if (sceneType === 'ladder') {
       const cliff = document.createElement('div');
-      cliff.className = 'puzzle-f11-cliff';
-      cliff.textContent = '高い崖';
+      cliff.className = 'bg-cliff-wall';
       inner.appendChild(cliff);
-    } else if (stageId === 'f12-pointer-glass') {
-      const doorGate = document.createElement('div');
-      doorGate.className = 'puzzle-f12-gate';
-      doorGate.id = 'puzzle-f12-gate';
-      doorGate.textContent = '閉門';
+    } else if (sceneType === 'pointer-glass') {
+      const gate = document.createElement('div');
+      gate.className = 'bg-pg-gate';
+      gate.id = 'bg-pg-gate';
+      gate.textContent = '閉門';
       const openBtn = document.createElement('button');
       openBtn.type = 'button';
-      openBtn.className = 'puzzle-f12-open-btn';
-      openBtn.id = 'puzzle-f12-open-btn';
+      openBtn.className = 'bg-pg-open-btn';
+      openBtn.id = 'bg-pg-open-btn';
       openBtn.textContent = '開門ボタン';
       openBtn.addEventListener('click', function (e) {
         e.stopPropagation();
         if (state.isRunning) return;
+        // CSS の pointer-events はマウス操作しか遮らないため、キーボード操作でのすり抜けも防ぐ
+        if (!puzzle.evalState || !puzzle.evalState.visual || !puzzle.evalState.visual.passThrough) return;
         puzzle.glassOpened = true;
         syncPuzzleVisuals();
         setFeedback($('stage-feedback'), '開門ボタンが押されて扉が開いた！', 'success');
       });
-      inner.appendChild(doorGate);
+      inner.appendChild(gate);
       inner.appendChild(openBtn);
-    } else if (stageId === 'f13-specificity-lock' || stageId === 'f15-combo-debug') {
-      const bar = document.createElement('div');
-      bar.className = 'puzzle-lock-wall';
-      bar.id = 'puzzle-lock-wall';
-      bar.textContent = '封鎖中';
-      inner.appendChild(bar);
+    } else if (sceneType === 'border-box-floor') {
+      const gL = document.createElement('div');
+      gL.className = 'puzzle-bg-grass';
+      gL.style.left = '0%';
+      gL.style.width = '23%';
+      const gR = document.createElement('div');
+      gR.className = 'puzzle-bg-grass';
+      gR.style.left = '79%';
+      gR.style.width = '21%';
+      const vBg = document.createElement('div');
+      vBg.className = 'puzzle-bg-valley';
+      vBg.id = 'puzzle-valley-bg';
+      vBg.style.left = '23%';
+      vBg.style.width = '56%';
+      vBg.textContent = '深い谷';
+      inner.appendChild(gL);
+      inner.appendChild(vBg);
+      inner.appendChild(gR);
     }
 
+    // ゴール
     const g = floorData.puzzle.goalRect;
     const goalEl = document.createElement('div');
     goalEl.className = 'puzzle-goal-sprite';
@@ -1465,16 +1405,29 @@
     goalEl.style.width = (g.w / STAGE_W) * 100 + '%';
     goalEl.style.height = (g.h / STAGE_H) * 100 + '%';
     goalEl.appendChild(Assets.createElement('goal'));
-    if (stageId === 'f1-img-src') goalEl.style.opacity = '0.35';
+    if (mech === 'door-key') goalEl.style.opacity = '0.35';
     inner.appendChild(goalEl);
     puzzle.goalEl = goalEl;
+
+    // スイッチ連動扉（flex-switch / boulder / zindex-key）
+    if (sceneType === 'flex-switch' || sceneType === 'boulder' || sceneType === 'zindex-key') {
+      const doorBar = document.createElement('div');
+      doorBar.className = 'bg-door-barrier';
+      doorBar.id = 'bg-door-barrier';
+      doorBar.style.left = (g.x / STAGE_W) * 100 + '%';
+      doorBar.style.top = (g.y / STAGE_H) * 100 + '%';
+      doorBar.style.width = (g.w / STAGE_W) * 100 + '%';
+      doorBar.style.height = (g.h / STAGE_H) * 100 + '%';
+      doorBar.textContent = '🔒扉';
+      inner.appendChild(doorBar);
+    }
 
     puzzle.objEls = {};
     puzzle.carEls = [];
     floorData.puzzle.objects.forEach(function (obj) {
-      if (obj.isRealPlayer) return;
+      if (obj.isRealPlayer || obj.isVirtualTarget) return;
 
-      if (stageId === 'f4-signal-color' && obj.id === 'car') {
+      if (mech === 'traffic-signal' && obj.id === 'car') {
         puzzle.cars.forEach(function (startX, idx) {
           const wrap = document.createElement('div');
           wrap.className = 'puzzle-selectable puzzle-car-item';
@@ -1505,7 +1458,7 @@
       wrap.style.width = (obj.w / STAGE_W) * 100 + '%';
       wrap.style.height = (obj.h / STAGE_H) * 100 + '%';
 
-      if (obj.id === 'bridge') {
+      if (obj.id === 'bridge' && mech === 'bridge-valley') {
         const bWrap = document.createElement('div');
         bWrap.className = 'puzzle-bridge-render';
         const bChar = document.createElement('span');
@@ -1518,7 +1471,7 @@
         bChar.appendChild(bGlyph);
         bWrap.appendChild(bChar);
         wrap.appendChild(bWrap);
-      } else if (obj.id === 'passage' && stageId === 'f3-unclosed-tag') {
+      } else if (obj.id === 'passage' && mech === 'unclosed-wall') {
         wrap.classList.add('puzzle-passage-wrap');
         const wallBox = document.createElement('div');
         wallBox.className = 'puzzle-wall-box is-swallowing';
@@ -1549,132 +1502,9 @@
 
         wrap.appendChild(wallBox);
         wrap.appendChild(gateBox);
-      } else if (obj.id === 'switchBtn' && stageId === 'f5-disabled-bridge') {
-        const sw = document.createElement('button');
-        sw.type = 'button';
-        sw.className = 'puzzle-f5-switch';
-        sw.id = 'puzzle-f5-switch';
-        sw.textContent = '橋を下ろす';
-        sw.addEventListener('click', function (e) {
-          e.stopPropagation();
-          if (state.isRunning) return;
-          selectPuzzleObject('switchBtn', false);
-          if (isButtonUnlocked(puzzle.appliedValues['switchBtn:html'] || '')) {
-            puzzle.bridgeLowered = true;
-            syncPuzzleVisuals();
-            setFeedback($('stage-feedback'), 'スイッチ起動！跳ね橋が下りた！', 'success');
-          } else {
-            setFeedback($('stage-feedback'), 'スイッチはロックされていて押せない。', 'fail');
-          }
-        });
-        wrap.appendChild(sw);
-      } else if (obj.id === 'barrier' && stageId === 'f6-visibility-barrier') {
-        const barBox = document.createElement('div');
-        barBox.className = 'puzzle-f6-barrier';
-        barBox.id = 'puzzle-f6-barrier';
-        barBox.textContent = 'レーザー壁';
-        wrap.appendChild(barBox);
-      } else if (obj.id === 'terminal' && stageId === 'f7-password-vault') {
-        const termBox = document.createElement('div');
-        termBox.className = 'puzzle-f7-terminal';
-        termBox.id = 'puzzle-f7-terminal';
-        const lbl = document.createElement('span');
-        lbl.className = 'puzzle-f7-term-lbl';
-        lbl.textContent = '暗証番号';
-        const val = document.createElement('span');
-        val.className = 'puzzle-f7-term-val';
-        val.id = 'puzzle-f7-term-val';
-        val.textContent = '••••';
-        termBox.appendChild(lbl);
-        termBox.appendChild(val);
-        wrap.appendChild(termBox);
-      } else if (obj.id === 'vault' && stageId === 'f7-password-vault') {
-        const vBox = document.createElement('div');
-        vBox.className = 'puzzle-f7-vault';
-        vBox.id = 'puzzle-f7-vault';
-        vBox.textContent = '施錠中';
-        wrap.appendChild(vBox);
-      } else if (obj.id === 'spikeRow' && stageId === 'f8-flex-gap') {
-        const row = document.createElement('div');
-        row.className = 'puzzle-f8-spikerow';
-        row.id = 'puzzle-f8-spikerow';
-        const sp1 = document.createElement('div');
-        sp1.className = 'puzzle-f8-spike';
-        sp1.textContent = '▲トゲ▲';
-        const sp2 = document.createElement('div');
-        sp2.className = 'puzzle-f8-spike';
-        sp2.textContent = '▲トゲ▲';
-        row.appendChild(sp1);
-        row.appendChild(sp2);
-        wrap.appendChild(row);
-      } else if (obj.id === 'tank' && stageId === 'f9-overflow-flood') {
-        const tank = document.createElement('div');
-        tank.className = 'puzzle-f9-tank';
-        tank.id = 'puzzle-f9-tank';
-        const tLbl = document.createElement('span');
-        tLbl.textContent = '水槽 (.tank)';
-        const flood = document.createElement('div');
-        flood.className = 'puzzle-f9-flood';
-        flood.id = 'puzzle-f9-flood';
-        flood.textContent = '≈ 溢れた水 ≈';
-        tank.appendChild(tLbl);
-        tank.appendChild(flood);
-        wrap.appendChild(tank);
-      } else if (obj.id === 'wrapBridge' && stageId === 'f10-nowrap-bridge') {
-        const wb = document.createElement('div');
-        wb.className = 'puzzle-f10-wrapbridge';
-        wb.id = 'puzzle-f10-wrapbridge';
-        wb.textContent = 'ーー ーー ーー ーー';
-        wrap.appendChild(wb);
-      } else if (obj.id === 'ladder' && stageId === 'f11-rotate-ladder') {
-        const ld = document.createElement('div');
-        ld.className = 'puzzle-f11-ladder';
-        ld.id = 'puzzle-f11-ladder';
-        ld.textContent = '≡ ハシゴ ≡';
-        wrap.appendChild(ld);
-      } else if (obj.id === 'glassCover' && stageId === 'f12-pointer-glass') {
-        wrap.classList.add('puzzle-f12-glass-wrap');
-        const gl = document.createElement('div');
-        gl.className = 'puzzle-f12-glass';
-        gl.id = 'puzzle-f12-glass';
-        gl.textContent = '透明な膜';
-        wrap.appendChild(gl);
-      } else if (obj.id === 'lockDevice' && stageId === 'f13-specificity-lock') {
-        const lk = document.createElement('div');
-        lk.className = 'puzzle-f13-lock';
-        lk.id = 'puzzle-f13-lock';
-        lk.textContent = 'LOCK';
-        wrap.appendChild(lk);
-      } else if (obj.id === 'colFloor' && stageId === 'f14-border-box-floor') {
-        const cf = document.createElement('div');
-        cf.className = 'puzzle-f14-row';
-        cf.id = 'puzzle-f14-row';
-        const c1 = document.createElement('div');
-        c1.className = 'puzzle-f14-col';
-        c1.textContent = '足場A';
-        const c2 = document.createElement('div');
-        c2.className = 'puzzle-f14-col';
-        c2.textContent = '足場B';
-        cf.appendChild(c1);
-        cf.appendChild(c2);
-        wrap.appendChild(cf);
-      } else if (obj.id === 'comboPanel' && stageId === 'f15-combo-debug') {
-        const stack = document.createElement('div');
-        stack.className = 'puzzle-f15-stack';
-        const cover = document.createElement('div');
-        cover.className = 'puzzle-f15-cover';
-        cover.textContent = '遮蔽物';
-        const panel = document.createElement('div');
-        panel.className = 'puzzle-f15-panel';
-        panel.id = 'puzzle-f15-panel';
-        panel.textContent = '起動盤';
-        stack.appendChild(cover);
-        stack.appendChild(panel);
-        wrap.appendChild(stack);
-      } else if (obj.id === 'signal') {
+      } else if (obj.id === 'signal' && mech === 'traffic-signal') {
         const sWrap = document.createElement('div');
         sWrap.className = 'puzzle-signal-wrap is-tricolor';
-
         const lamps = [
           { id: 'signal-lamp-red', text: '赤', bg: 'gray' },
           { id: 'signal-lamp-yellow', text: '黄', bg: 'gray' },
@@ -1689,6 +1519,8 @@
           sWrap.appendChild(lamp);
         });
         wrap.appendChild(sWrap);
+      } else if (mech === 'barrier-gate') {
+        buildBarrierGateObjectDOM(wrap, obj, sceneType);
       } else {
         wrap.appendChild(Assets.createElement(obj.assetKey));
       }
@@ -1705,14 +1537,6 @@
     const playerWrap = document.createElement('div');
     playerWrap.className = 'puzzle-player-sprite';
     playerWrap.appendChild(Assets.createElement('player'));
-    if (findPuzzleObject('player')) {
-      playerWrap.title = '自機（クリックでCSS編集）';
-      playerWrap.addEventListener('click', function (e) {
-        e.stopPropagation();
-        selectPuzzleObject('player', false);
-      });
-      puzzle.objEls.player = playerWrap;
-    }
     inner.appendChild(playerWrap);
     puzzle.playerEl = playerWrap;
 
@@ -1720,7 +1544,196 @@
     syncPuzzleVisuals();
   }
 
+  function buildBarrierGateObjectDOM(wrap, obj, sceneType) {
+    if (sceneType === 'trap' && obj.id === 'trap') {
+      const card = document.createElement('div');
+      card.className = 'bg-scene-card bg-trap-card';
+      card.id = 'bg-trap-card';
+      card.textContent = '▲▲ トゲ罠 ▲▲';
+      wrap.appendChild(card);
+    } else if (sceneType === 'gate-btn' && obj.id === 'switchBtn') {
+      const btn = document.createElement('div');
+      btn.className = 'bg-switch-btn';
+      btn.id = 'bg-switch-btn';
+      btn.textContent = 'LOCKED';
+      wrap.appendChild(btn);
+    } else if (sceneType === 'gate-btn' && obj.id === 'gate') {
+      const card = document.createElement('div');
+      card.className = 'bg-scene-card bg-gate-card';
+      card.id = 'bg-gate-card';
+      card.textContent = '鉄格子';
+      wrap.appendChild(card);
+    } else if ((sceneType === 'flex-switch' && obj.id === 'track') || (sceneType === 'boulder' && obj.id === 'boulder')) {
+      const track = document.createElement('div');
+      track.className = 'bg-flex-track';
+      track.id = 'bg-flex-track';
+      const sw = document.createElement('div');
+      sw.className = 'bg-track-switch';
+      sw.id = 'bg-track-switch';
+      sw.textContent = 'SW';
+      const box = document.createElement('div');
+      box.className = 'bg-track-box' + (sceneType === 'boulder' ? ' is-boulder' : '');
+      box.id = 'bg-track-box';
+      box.textContent = sceneType === 'boulder' ? '大岩' : '箱';
+      if (sceneType === 'flex-switch' && findPuzzleObject('box')) {
+        box.title = '木箱（クリックで選択）';
+        box.addEventListener('click', function (e) {
+          e.stopPropagation();
+          selectPuzzleObject('box', false);
+        });
+      }
+      if (sceneType === 'boulder' && findPuzzleObject('slope')) {
+        sw.title = '坂レーン（クリックで選択）';
+        sw.addEventListener('click', function (e) {
+          e.stopPropagation();
+          selectPuzzleObject('slope', false);
+        });
+      }
+      track.appendChild(sw);
+      track.appendChild(box);
+      wrap.appendChild(track);
+    } else if (sceneType === 'flood' && obj.id === 'tank') {
+      const tank = document.createElement('div');
+      tank.className = 'bg-scene-card bg-tank-card';
+      tank.id = 'bg-tank-card';
+      tank.textContent = '水槽 (.tank)';
+      wrap.appendChild(tank);
+    } else if (sceneType === 'flood' && obj.id === 'water') {
+      const water = document.createElement('div');
+      water.className = 'bg-scene-card bg-water-card';
+      water.id = 'bg-water-card';
+      water.textContent = '≈≈ 溢れる濁流 ≈≈';
+      wrap.appendChild(water);
+    } else if (sceneType === 'gap-spikes' && obj.id === 'spikes') {
+      const col = document.createElement('div');
+      col.className = 'bg-spikes-col';
+      col.id = 'bg-spikes-col';
+      const s1 = document.createElement('div');
+      s1.className = 'bg-spike-unit';
+      s1.textContent = '▲棘';
+      const s2 = document.createElement('div');
+      s2.className = 'bg-spike-unit';
+      s2.textContent = '▲棘';
+      col.appendChild(s1);
+      col.appendChild(s2);
+      wrap.appendChild(col);
+    } else if (sceneType === 'ladder' && obj.id === 'ladder') {
+      const lad = document.createElement('div');
+      lad.className = 'bg-scene-card bg-ladder-card';
+      lad.id = 'bg-ladder-card';
+      lad.textContent = '≡ ハシゴ ≡';
+      wrap.appendChild(lad);
+    } else if (sceneType === 'bs-bridge' && obj.id === 'bsBridge') {
+      const tr = document.createElement('div');
+      tr.className = 'bg-bs-bridge-track';
+      const bar = document.createElement('div');
+      bar.className = 'bg-bs-bridge-bar';
+      bar.id = 'bg-bs-bridge-bar';
+      bar.style.width = '20%';
+      bar.textContent = '橋';
+      tr.appendChild(bar);
+      wrap.appendChild(tr);
+    } else if (sceneType === 'bs-lift' && obj.id === 'shaft') {
+      const shaft = document.createElement('div');
+      shaft.className = 'bg-lift-shaft';
+      shaft.id = 'bg-lift-shaft';
+      const plat = document.createElement('div');
+      plat.className = 'bg-lift-platform';
+      plat.id = 'bg-lift-platform';
+      plat.textContent = '▬ リフト ▬';
+      if (findPuzzleObject('lift')) {
+        plat.title = 'リフト足場（クリックで選択）';
+        plat.addEventListener('click', function (e) {
+          e.stopPropagation();
+          selectPuzzleObject('lift', false);
+        });
+      }
+      shaft.appendChild(plat);
+      wrap.appendChild(shaft);
+    } else if (sceneType === 'bs-order' && obj.id === 'passPanel') {
+      const p = document.createElement('div');
+      p.className = 'bg-scene-card bg-order-pass';
+      p.id = 'bg-order-pass';
+      p.textContent = '開通パネル';
+      wrap.appendChild(p);
+    } else if (sceneType === 'bs-order' && obj.id === 'wallPanel') {
+      const w = document.createElement('div');
+      w.className = 'bg-scene-card bg-order-wall';
+      w.id = 'bg-order-wall';
+      w.textContent = '壁パネル';
+      wrap.appendChild(w);
+    } else if (sceneType === 'vault-terminal' && obj.id === 'terminal') {
+      const term = document.createElement('div');
+      term.className = 'bg-vt-terminal';
+      const lbl = document.createElement('span');
+      lbl.className = 'bg-vt-lbl';
+      lbl.textContent = '暗証番号';
+      const val = document.createElement('span');
+      val.className = 'bg-vt-val';
+      val.id = 'bg-vt-term-val';
+      val.textContent = '••••';
+      term.appendChild(lbl);
+      term.appendChild(val);
+      wrap.appendChild(term);
+    } else if (sceneType === 'vault-terminal' && obj.id === 'vault') {
+      const vault = document.createElement('div');
+      vault.className = 'bg-vt-vault';
+      vault.id = 'bg-vt-vault';
+      vault.textContent = '施錠中';
+      wrap.appendChild(vault);
+    } else if (sceneType === 'pointer-glass' && obj.id === 'glassCover') {
+      wrap.classList.add('bg-pg-glass-wrap');
+      const gl = document.createElement('div');
+      gl.className = 'bg-pg-glass';
+      gl.id = 'bg-pg-glass';
+      gl.textContent = '透明な膜';
+      wrap.appendChild(gl);
+    } else if (sceneType === 'specificity-lock' && obj.id === 'lockDevice') {
+      const lk = document.createElement('div');
+      lk.className = 'bg-sp-lock';
+      lk.id = 'bg-sp-lock';
+      lk.textContent = 'LOCK';
+      wrap.appendChild(lk);
+    } else if ((sceneType === 'specificity-lock' || sceneType === 'combo-debug') && obj.id === 'lockWall') {
+      const lw = document.createElement('div');
+      lw.className = 'bg-lock-wall';
+      lw.id = 'bg-lock-wall';
+      lw.textContent = '封鎖中';
+      wrap.appendChild(lw);
+    } else if (sceneType === 'border-box-floor' && obj.id === 'colFloor') {
+      const row = document.createElement('div');
+      row.className = 'bg-bb-row';
+      row.id = 'bg-bb-row';
+      const c1 = document.createElement('div');
+      c1.className = 'bg-bb-col';
+      c1.textContent = '足場A';
+      const c2 = document.createElement('div');
+      c2.className = 'bg-bb-col';
+      c2.textContent = '足場B';
+      row.appendChild(c1);
+      row.appendChild(c2);
+      wrap.appendChild(row);
+    } else if (sceneType === 'combo-debug' && obj.id === 'comboPanel') {
+      const stack = document.createElement('div');
+      stack.className = 'bg-cd-stack';
+      const cover = document.createElement('div');
+      cover.className = 'bg-cd-cover';
+      cover.id = 'bg-cd-cover';
+      cover.textContent = '遮蔽物';
+      const panel = document.createElement('div');
+      panel.className = 'bg-cd-panel';
+      panel.id = 'bg-cd-panel';
+      panel.textContent = '起動盤';
+      stack.appendChild(cover);
+      stack.appendChild(panel);
+      wrap.appendChild(stack);
+    } else {
+      wrap.appendChild(Assets.createElement(obj.assetKey));
+    }
+  }
+
   function selectPuzzleObject(objId, keepTabIfExists) {
+    if (state.isRunning) return;
     const obj = findPuzzleObject(objId);
     if (!obj) return;
 
@@ -1732,7 +1745,10 @@
         return t.key === puzzle.selectedTabKey;
       })
     ) {
-      puzzle.selectedTabKey = sortedTabs[0] ? sortedTabs[0].key : 'html';
+      const firstEditable = sortedTabs.find(function (t) {
+        return !t.readOnly;
+      });
+      puzzle.selectedTabKey = (firstEditable || sortedTabs[0] || { key: 'html' }).key;
     }
 
     Object.keys(puzzle.objEls).forEach(function (id) {
@@ -1763,21 +1779,110 @@
     });
   }
 
-  function is1FRockKey() {
+  // ------------------------------------------------------------------
+  // 個別メカニクス判定ヘルパー
+  // ------------------------------------------------------------------
+  function isDoorKeyRockKey() {
     const parsed = parseHtmlTag(puzzle.appliedValues['rock:html'] || '');
     return parsed.tag === 'img' && /key/i.test(parsed.attrs.src || '');
   }
 
-  function is1FRockSolid() {
+  function isDoorKeyRockSolid() {
     if (puzzle.hasKey || isPuzzleObjDisplayNone('rock')) return false;
     const parsed = parseHtmlTag(puzzle.appliedValues['rock:html'] || '');
     return parsed.tag === 'img';
   }
 
-  function is4FSignalStopped() {
+  function isDoorKeyDoorUnlockedByHtml() {
+    const doorObj = findPuzzleObject('door');
+    if (!doorObj) return false;
+    const htmlTab = doorObj.tabs && doorObj.tabs.find(function (t) { return t.key === 'html'; });
+    if (!htmlTab || htmlTab.readOnly) return false;
+    const parsed = parseHtmlTag(puzzle.appliedValues['door:html'] || '');
+    const attrs = parsed.attrs || {};
+    return (
+      parsed.tag === 'button' &&
+      !Object.prototype.hasOwnProperty.call(attrs, 'disabled') &&
+      !Object.prototype.hasOwnProperty.call(attrs, 'enabled') &&
+      !Object.prototype.hasOwnProperty.call(attrs, 'readonly')
+    );
+  }
+
+  function isDoorKeyPassable() {
+    return puzzle.hasKey || isPuzzleObjDisplayNone('door') || isDoorKeyDoorUnlockedByHtml();
+  }
+
+  function isTrafficCarVanished() {
+    if (!puzzle.floorData) return false;
+    if (puzzle.floorData.course === 'bootstrap') {
+      const cHtml = puzzle.appliedValues['car:html'] || '';
+      return hasClass(cHtml, 'd-none') || (hasClass(cHtml, 'collapse') && !hasClass(cHtml, 'show'));
+    }
+    return isPuzzleObjDisplayNone('car');
+  }
+
+  function isTrafficCarSoft() {
+    if (!puzzle.floorData || puzzle.floorData.course === 'bootstrap') return false;
+    const parsed = parseHtmlTag(puzzle.appliedValues['car:html'] || '');
+    return parsed.tag === 'img' && /(pillow|feather)/i.test(parsed.attrs.src || '');
+  }
+
+  function isSignalStopped() {
     const redOn = isCssColorRed($('signal-lamp-red'));
     const blueOff = isCssColorGray($('signal-lamp-blue'));
     return redOn && blueOff;
+  }
+
+  function detectCurrentPuzzleSolutionId() {
+    const fd = puzzle.floorData;
+    if (!fd) return null;
+    const mech = fd.mechanic;
+
+    if (mech === 'door-key') {
+      if (isPuzzleObjDisplayNone('door')) return 'door-vanish';
+      if (isDoorKeyDoorUnlockedByHtml()) return 'door-unlock';
+      if (puzzle.hasKey) return 'key-swap';
+      return 'key-swap';
+    }
+
+    if (mech === 'bridge-valley') {
+      const bCss = extractCssDeclarations(puzzle.appliedValues['bridge:css'] || '');
+      const bHtml = puzzle.appliedValues['bridge:html'] || '';
+      const parsed = parseHtmlTag(bHtml);
+      const fs = parseFloat(extractLastCssValue(bCss, 'font-size'));
+      const tf = extractLastCssValue(bCss, 'transform');
+      const sxM = tf.match(/scaleX?\s*\(\s*(\d+(?:\.\d+)?)/i);
+      if (Number.isFinite(fs) && fs >= 160) return 'font-size';
+      if (sxM && parseFloat(sxM[1]) >= 4) return 'scale-x';
+      if (String(parsed.innerText || '').replace(/\s+/g, '').length >= 5) return 'repeat-chars';
+      return 'font-size';
+    }
+
+    if (mech === 'unclosed-wall') {
+      const wallState = evaluateUnclosedWallHtml(puzzle.appliedValues['passage:html'] || '');
+      const wallCss = extractCssForSelector(puzzle.appliedValues['passage:css'] || '', '.wall');
+      if (extractLastCssValue(wallCss, 'display').toLowerCase() === 'none') return 'wall-vanish';
+      if (wallState.wallTag && wallState.wallTag !== 'div') return 'tag-match';
+      return 'close-div';
+    }
+
+    if (mech === 'traffic-signal') {
+      if (fd.course === 'bootstrap') {
+        const cHtml = puzzle.appliedValues['car:html'] || '';
+        if (hasClass(cHtml, 'd-none')) return 'car-vanish';
+        if (hasClass(cHtml, 'collapse') && !hasClass(cHtml, 'show')) return 'car-collapse';
+        return 'fix-signal';
+      }
+      if (isPuzzleObjDisplayNone('car')) return 'car-vanish';
+      if (isTrafficCarSoft()) return 'car-soft';
+      return 'fix-signal';
+    }
+
+    if (mech === 'barrier-gate') {
+      return puzzle.evalState ? puzzle.evalState.solutionId : null;
+    }
+
+    return null;
   }
 
   function syncPuzzlePositions() {
@@ -1786,7 +1891,7 @@
       puzzle.playerEl.style.left = (puzzle.px / STAGE_W) * 100 + '%';
       puzzle.playerEl.style.top = (puzzle.py / STAGE_H) * 100 + '%';
     }
-    if (puzzle.floorData.id === 'f4-signal-color' && puzzle.carEls && puzzle.carEls.length > 0) {
+    if (puzzle.floorData.mechanic === 'traffic-signal' && puzzle.carEls && puzzle.carEls.length > 0) {
       puzzle.carEls.forEach(function (el, idx) {
         if (puzzle.cars[idx] !== undefined) {
           el.style.left = (puzzle.cars[idx] / STAGE_W) * 100 + '%';
@@ -1799,21 +1904,10 @@
     if (!puzzle.floorData) return;
     syncPuzzlePositions();
 
-    if (puzzle.playerEl) {
-      const pObj = puzzle.playerEl.querySelector('.game-obj');
-      if (pObj && puzzle.appliedValues['player:css'] !== undefined) {
-        pObj.style.cssText = '';
-        pObj.style.color = Assets.DEFINITIONS.player.color;
-        pObj.style.backgroundColor = Assets.DEFINITIONS.player.bg;
-        pObj.style.borderColor = Assets.DEFINITIONS.player.border;
-        const decls = extractCssDeclarations(puzzle.appliedValues['player:css']);
-        if (decls) applySafeCssDeclarations(pObj, decls);
-      }
-    }
+    const fd = puzzle.floorData;
+    const mech = fd.mechanic;
 
-    const stageId = puzzle.floorData.id;
-
-    if (stageId === 'f1-img-src') {
+    if (mech === 'door-key') {
       const rockWrap = puzzle.objEls.rock;
       if (rockWrap) {
         if (puzzle.hasKey) {
@@ -1837,7 +1931,6 @@
               return 'brokenImg';
             }
           });
-          // display: none は完全に存在消滅。非 img タグは画像なしの空タグとして選択は残す
           const rockTransparent = !rockHidden && parsedRock.tag === 'img' && isPuzzleObjTransparent('rock');
           rockWrap.classList.toggle('is-css-hidden', rockHidden);
           rockWrap.classList.toggle('is-non-img-wrap', !rockHidden && parsedRock.tag !== 'img');
@@ -1847,29 +1940,34 @@
         }
       }
 
-      const signWrap = puzzle.objEls.sign;
-      if (signWrap) {
-        const signHidden = isPuzzleObjDisplayNone('sign');
-        const signCss = extractCssDeclarations(puzzle.appliedValues['sign:css'] || '');
-        const sObj = signWrap.querySelector('.game-obj');
-        if (sObj) {
-          sObj.style.cssText = '';
-          const def = Assets.DEFINITIONS.sign;
-          sObj.style.color = def.color;
-          sObj.style.backgroundColor = def.bg;
-          sObj.style.borderColor = def.border;
-          if (signCss) applySafeCssDeclarations(sObj, signCss);
-        }
-        signWrap.classList.toggle('is-css-hidden', signHidden);
-      }
-
       const doorWrap = puzzle.objEls.door;
       if (doorWrap) {
+        const doorHidden = isPuzzleObjDisplayNone('door');
+        const doorUnlocked = isDoorKeyPassable();
+        puzzle.doorOpen = doorUnlocked;
         const doorEl = doorWrap.querySelector('.game-obj');
-        const nextDoor = puzzle.doorOpen ? 'doorOpen' : 'door';
-        if (doorEl && doorEl.dataset.asset !== nextDoor) Assets.updateElement(doorEl, nextDoor);
+        const doorCss = extractCssDeclarations(puzzle.appliedValues['door:css'] || '');
+        if (doorEl) {
+          const nextDoor = doorUnlocked && !doorHidden ? 'doorOpen' : 'door';
+          if (doorEl.dataset.asset !== nextDoor) Assets.updateElement(doorEl, nextDoor);
+          doorEl.style.opacity = !doorHidden && isPuzzleObjTransparent('door') ? '0.08' : '1';
+          if (doorCss && !doorHidden) applySafeCssDeclarations(doorEl, doorCss);
+        }
+        doorWrap.classList.toggle('is-css-hidden', doorHidden);
+        doorWrap.style.pointerEvents = doorHidden ? 'none' : 'auto';
+        if (puzzle.goalEl) puzzle.goalEl.style.opacity = doorUnlocked ? '1' : '0.35';
+        const keyStatusEl = $('puzzle-key-status');
+        if (keyStatusEl) {
+          keyStatusEl.textContent = doorHidden
+            ? '状態：扉が消滅！'
+            : isDoorKeyDoorUnlockedByHtml()
+              ? '状態：扉ロック解除！'
+              : puzzle.hasKey
+                ? '状態：鍵GET！扉が開いた！'
+                : '状態：鍵なし';
+        }
       }
-    } else if (stageId === 'f2-font-size') {
+    } else if (mech === 'bridge-valley') {
       const bChar = $('puzzle-bridge-char');
       const bGlyph = $('puzzle-bridge-glyph');
       if (bChar && bGlyph) {
@@ -1879,25 +1977,25 @@
         bChar.style.cssText = '';
         bGlyph.style.cssText = '';
         bChar.style.display = isBlockTag ? 'block' : 'inline-block';
+        bChar.style.transformOrigin = 'left center';
         bChar.classList.toggle('is-block-tag', isBlockTag);
 
         const decls = extractCssDeclarations(puzzle.appliedValues['bridge:css'] || '');
         if (decls) applySafeCssDeclarations(bChar, decls);
 
-        // 狭い画面幅でも 100px=届かない / 220px=届く を一致させるため font-size をステージ実幅でスケール
         const vp = $('stage-viewport');
         const stageScale = vp && vp.clientWidth > 0 ? Math.min(1, vp.clientWidth / STAGE_W) : 1;
         const fsLast = extractLastCssValue(decls, 'font-size');
         const fsMatch = fsLast.match(/^([0-9.]+)px$/i);
         if (fsMatch) {
           const rawFs = parseFloat(fsMatch[1]);
-          const safeFs = Number.isFinite(rawFs) ? Math.max(0, Math.min(600, rawFs)) : 16;
+          const safeFs = Number.isFinite(rawFs) ? Math.max(0, Math.min(600, rawFs)) : 24;
           const scaledPx = safeFs * stageScale;
           bGlyph.style.fontSize = scaledPx + 'px';
           bChar.style.setProperty('font-size', '16px', 'important');
         }
       }
-    } else if (stageId === 'f3-unclosed-tag') {
+    } else if (mech === 'unclosed-wall') {
       const wallState = evaluateUnclosedWallHtml(puzzle.appliedValues['passage:html'] || '');
       const rawPassageCss = puzzle.appliedValues['passage:css'] || '';
       const wallCss = extractCssForSelector(rawPassageCss, '.wall');
@@ -1934,15 +2032,12 @@
               : '通路ごと消滅！';
         }
       }
-
       if (passageWrap) {
         passageWrap.classList.toggle('is-transparent-wrap', !swallowedGone && wallTransparent);
       }
-
       if (wallBox) {
         wallBox.style.cssText = '';
         if (wallCss) applySafeCssDeclarations(wallBox, wallCss);
-
         if (swallowedGone) {
           wallBox.classList.add('is-css-hidden');
         } else if (wallState.wallClosed) {
@@ -1959,11 +2054,9 @@
           if (wallNoteEl) wallNoteEl.textContent = '赤い壁';
         }
       }
-
       if (gateBox) {
         gateBox.style.cssText = '';
         if (gateCss) applySafeCssDeclarations(gateBox, gateCss);
-
         if (swallowedGone || missingGateOnly) {
           gateBox.classList.add('is-css-hidden');
         } else if (wallState.closed) {
@@ -1971,247 +2064,335 @@
           gateBox.classList.remove('is-swallowed', 'is-gate-broken');
           gateBox.classList.add('is-freed');
           if (gateLabelEl) gateLabelEl.textContent = '開通！';
-          if (gateOpStr !== '') {
-            const gOpFree = parseFloat(gateOpStr);
-            if (Number.isFinite(gOpFree)) {
-              gateBox.style.opacity = String(Math.max(0, Math.min(1, gOpFree)));
-            }
-          }
         } else {
           gateBox.classList.remove('is-css-hidden');
           gateBox.classList.add('is-swallowed');
           gateBox.classList.toggle('is-gate-broken', wallState.wallClosed);
           gateBox.classList.remove('is-freed');
           if (gateLabelEl) gateLabelEl.textContent = '通行不可';
-          // 未分離は親子ネスト状態のため、親(.wall)と子(.gate)の opacity を乗算して伝搬する
-          if (!wallState.wallClosed && (wallOpStr !== '' || gateOpStr !== '')) {
-            const wOp = wallOpStr !== '' ? parseFloat(wallOpStr) : 1;
-            const gOp = gateOpStr !== '' ? parseFloat(gateOpStr) : 1;
-            if (Number.isFinite(wOp) && Number.isFinite(gOp)) {
-              gateBox.style.opacity = String(Math.max(0, Math.min(1, wOp)) * Math.max(0, Math.min(1, gOp)));
-            }
-          } else if (gateOpStr !== '') {
-            const gOpLocked = parseFloat(gateOpStr);
-            if (Number.isFinite(gOpLocked)) {
-              gateBox.style.opacity = String(Math.max(0, Math.min(1, gOpLocked)));
-            }
-          }
         }
       }
-    } else if (stageId === 'f4-signal-color') {
-      const rawCss = puzzle.appliedValues['signal:css'] || '';
+    } else if (mech === 'traffic-signal') {
       const redEl = $('signal-lamp-red');
       const yellowEl = $('signal-lamp-yellow');
       const blueEl = $('signal-lamp-blue');
 
-      if (redEl) {
-        redEl.style.cssText = '';
-        redEl.style.backgroundColor = 'gray';
-        const rDecl = extractCssForSelector(rawCss, '.lamp-red');
-        if (rDecl) applySafeCssDeclarations(redEl, rDecl);
-        redEl.style.boxShadow = isCssColorRed(redEl) ? '0 0 10px rgba(239, 68, 68, 0.95)' : 'none';
-      }
-      if (yellowEl) {
-        yellowEl.style.cssText = '';
-        yellowEl.style.backgroundColor = 'gray';
-        const yDecl = extractCssForSelector(rawCss, '.lamp-yellow');
-        if (yDecl) applySafeCssDeclarations(yellowEl, yDecl);
-        yellowEl.style.boxShadow = isCssColorYellow(yellowEl) ? '0 0 10px rgba(250, 204, 21, 0.9)' : 'none';
-      }
-      if (blueEl) {
-        blueEl.style.cssText = '';
-        blueEl.style.backgroundColor = 'blue';
-        const bDecl = extractCssForSelector(rawCss, '.lamp-blue');
-        if (bDecl) applySafeCssDeclarations(blueEl, bDecl);
-        blueEl.style.boxShadow = isCssColorBlue(blueEl) ? '0 0 10px rgba(59, 130, 246, 0.95)' : 'none';
-      }
-    } else if (stageId === 'f5-disabled-bridge') {
-      const sw = $('puzzle-f5-switch');
-      const deck = $('puzzle-f5-deck');
-      const swCss = extractCssDeclarations(puzzle.appliedValues['switchBtn:css'] || '');
-      const swHtml = puzzle.appliedValues['switchBtn:html'] || '';
-      const swParsed = parseHtmlTag(swHtml);
-      const swWrap = puzzle.objEls.switchBtn;
-      const unlocked = isButtonUnlocked(swHtml);
-      const swHidden = extractLastCssValue(swCss, 'display').toLowerCase() === 'none';
-      if (swWrap) {
-        swWrap.classList.toggle('is-css-hidden', swHidden);
-      }
-      if (swHidden && !puzzle.bridgeLowered) {
-        setFeedback($('stage-feedback'), 'スイッチが display: none で消えて押せない！CSS を直そう。', 'fail');
-      }
-      if (sw) {
-        sw.style.cssText = '';
-        applySafeCssDeclarations(sw, swCss);
-        sw.classList.toggle('is-not-button', swParsed.tag !== 'button');
-        sw.classList.toggle('is-ready', unlocked);
-        sw.textContent = swParsed.tag !== 'button' ? '<' + (swParsed.tag || '?') + '>' : unlocked ? '起動OK!' : '橋を下ろす';
-      }
-      if (deck) deck.classList.toggle('is-lowered', !!puzzle.bridgeLowered);
-    } else if (stageId === 'f6-visibility-barrier') {
-      const barWrap = puzzle.objEls.barrier;
-      const barBox = $('puzzle-f6-barrier');
-      const barCss = extractCssDeclarations(puzzle.appliedValues['barrier:css'] || '');
-      const commented = isHtmlCommentedOut(puzzle.appliedValues['barrier:html'] || '');
-      const disp = extractLastCssValue(barCss, 'display').toLowerCase();
-      const vis = extractLastCssValue(barCss, 'visibility').toLowerCase();
-      const opVal = parseFloat(extractLastCssValue(barCss, 'opacity'));
-      const hidden = commented || disp === 'none';
-      const transparent = !hidden && (vis === 'hidden' || (Number.isFinite(opVal) && opVal <= 0.1));
-      if (barWrap) {
-        barWrap.classList.toggle('is-css-hidden', hidden);
-        barWrap.classList.toggle('is-transparent-wrap', transparent);
-      }
-      if (barBox) {
-        barBox.style.cssText = '';
-        applySafeCssDeclarations(barBox, barCss);
-      }
-    } else if (stageId === 'f7-password-vault') {
-      const termVal = $('puzzle-f7-term-val');
-      const termParsed = parseHtmlTag(puzzle.appliedValues['terminal:html'] || '');
-      const tType = String((termParsed.attrs && termParsed.attrs.type) || 'password').toLowerCase();
-      const realCode = (termParsed.attrs && termParsed.attrs.value) || '4829';
-      const termUnlocked = /^(text|number|search|email|tel|url)$/.test(tType);
-      if (termVal) {
-        if (tType === 'hidden') termVal.textContent = '（非表示）';
-        else if (tType === 'checkbox') termVal.textContent = '☐';
-        else if (termUnlocked) termVal.textContent = realCode;
-        else termVal.textContent = '••••';
-      }
-      const vaultParsed = parseHtmlTag(puzzle.appliedValues['vault:html'] || '');
-      const vCode = (vaultParsed.attrs && vaultParsed.attrs['data-code']) || '';
-      const vOpen = termUnlocked && vCode === '4829';
-      const vBox = $('puzzle-f7-vault');
-      if (vBox) {
-        vBox.classList.toggle('is-open', vOpen);
-        vBox.textContent = vOpen ? '開錠！' : '施錠中';
-      }
-    } else if (stageId === 'f8-flex-gap') {
-      const row = $('puzzle-f8-spikerow');
-      const css = extractCssDeclarations(puzzle.appliedValues['spikeRow:css'] || '');
-      if (row) {
-        row.style.cssText = '';
-        applySafeCssDeclarations(row, css);
-      }
-    } else if (stageId === 'f9-overflow-flood') {
-      const rawCss = puzzle.appliedValues['tank:css'] || '';
-      const tankCss = extractCssForSelector(rawCss, '.tank');
-      const waterCss = extractCssForSelector(rawCss, '.water');
-      const tankEl = $('puzzle-f9-tank');
-      const floodEl = $('puzzle-f9-flood');
-      const ov = extractLastCssValue(tankCss, 'overflow').toLowerCase();
-      const wDisp = extractLastCssValue(waterCss, 'display').toLowerCase();
-      const floodGone = wDisp === 'none' || /^(hidden|auto|scroll|clip)$/.test(ov);
-      if (tankEl) {
-        tankEl.style.cssText = '';
-        applySafeCssDeclarations(tankEl, tankCss);
-      }
-      if (floodEl) {
-        floodEl.style.cssText = '';
-        applySafeCssDeclarations(floodEl, waterCss);
-        floodEl.classList.toggle('hidden', floodGone);
-      }
-    } else if (stageId === 'f10-nowrap-bridge') {
-      const wb = $('puzzle-f10-wrapbridge');
-      const css = extractCssDeclarations(puzzle.appliedValues['wrapBridge:css'] || '');
-      const ws = extractLastCssValue(css, 'white-space').toLowerCase();
-      if (wb) {
-        wb.style.cssText = '';
-        applySafeCssDeclarations(wb, css);
-        if (ws === 'nowrap') {
-          // インライン width: 60px が .is-spanning の width: 100% に勝たないよう解除する
-          wb.style.removeProperty('width');
+      if (fd.course === 'bootstrap') {
+        const sHtml = stripHtmlComments(puzzle.appliedValues['signal:html'] || '');
+        const extractLampClasses = function (lampToken) {
+          const tagRe = /<[a-zA-Z0-9-]+\b[^>]*\bclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))[^>]*>/gi;
+          let tm;
+          while ((tm = tagRe.exec(sHtml)) !== null) {
+            const clsVal = (tm[1] !== undefined ? tm[1] : tm[2] !== undefined ? tm[2] : tm[3] || '').toLowerCase();
+            const tokens = clsVal.split(/\s+/).filter(Boolean);
+            if (tokens.indexOf(lampToken) >= 0) return tokens;
+          }
+          return [];
+        };
+        const redTokens = extractLampClasses('lamp-red');
+        const blueTokens = extractLampClasses('lamp-blue');
+        if (redEl) {
+          redEl.style.backgroundColor =
+            redTokens.indexOf('bg-danger') >= 0
+              ? 'red'
+              : redTokens.indexOf('bg-warning') >= 0
+                ? 'gold'
+                : 'gray';
+          redEl.style.boxShadow = isCssColorRed(redEl) ? '0 0 10px rgba(239, 68, 68, 0.95)' : 'none';
         }
-        wb.classList.toggle('is-spanning', ws === 'nowrap');
+        if (blueEl) {
+          blueEl.style.backgroundColor =
+            blueTokens.indexOf('bg-secondary') >= 0
+              ? 'gray'
+              : blueTokens.indexOf('bg-danger') >= 0
+                ? 'red'
+                : 'blue';
+          blueEl.style.boxShadow = isCssColorBlue(blueEl) ? '0 0 10px rgba(59, 130, 246, 0.95)' : 'none';
+        }
+      } else {
+        const rawCss = puzzle.appliedValues['signal:css'] || '';
+        if (redEl) {
+          redEl.style.cssText = '';
+          redEl.style.backgroundColor = 'gray';
+          const rDecl = extractCssForSelector(rawCss, '.lamp-red');
+          if (rDecl) applySafeCssDeclarations(redEl, rDecl);
+          redEl.style.boxShadow = isCssColorRed(redEl) ? '0 0 10px rgba(239, 68, 68, 0.95)' : 'none';
+        }
+        if (yellowEl) {
+          yellowEl.style.cssText = '';
+          yellowEl.style.backgroundColor = 'gray';
+          const yDecl = extractCssForSelector(rawCss, '.lamp-yellow');
+          if (yDecl) applySafeCssDeclarations(yellowEl, yDecl);
+          yellowEl.style.boxShadow = isCssColorYellow(yellowEl) ? '0 0 10px rgba(250, 204, 21, 0.9)' : 'none';
+        }
+        if (blueEl) {
+          blueEl.style.cssText = '';
+          blueEl.style.backgroundColor = 'blue';
+          const bDecl = extractCssForSelector(rawCss, '.lamp-blue');
+          if (bDecl) applySafeCssDeclarations(blueEl, bDecl);
+          blueEl.style.boxShadow = isCssColorBlue(blueEl) ? '0 0 10px rgba(59, 130, 246, 0.95)' : 'none';
+        }
       }
-    } else if (stageId === 'f11-rotate-ladder') {
-      const ldWrap = puzzle.objEls.ladder;
-      const ld = $('puzzle-f11-ladder');
-      const css = extractCssDeclarations(puzzle.appliedValues['ladder:css'] || '');
-      if (ld) {
-        ld.style.cssText = '';
-        applySafeCssDeclarations(ld, css);
+
+      // 車列の見た目同期（消去 / 透明 / 枕差し替え）
+      const carHidden = isTrafficCarVanished();
+      const carSoft = isTrafficCarSoft();
+      const carHtml = puzzle.appliedValues['car:html'] || '';
+      const carTransparent =
+        !carHidden &&
+        (fd.course === 'bootstrap' ? hasClass(carHtml, 'opacity-0') : isPuzzleObjTransparent('car'));
+      const softKey = /feather/i.test(carHtml) ? 'feather' : 'pillow';
+      puzzle.carEls.forEach(function (el) {
+        el.classList.toggle('is-css-hidden', carHidden);
+        el.style.opacity = carTransparent ? '0.12' : '1';
+        const innerObj = el.querySelector('.game-obj');
+        if (innerObj) {
+          const wantKey = carSoft ? softKey : 'car';
+          if (innerObj.dataset.asset !== wantKey) Assets.updateElement(innerObj, wantKey);
+        }
+      });
+    } else if (mech === 'barrier-gate') {
+      const ev =
+        typeof fd.puzzle.evaluate === 'function'
+          ? fd.puzzle.evaluate(puzzle.appliedValues, CodeHelpers)
+          : { passable: false, solutionId: null, visual: {} };
+      puzzle.evalState = ev;
+      syncBarrierGateVisuals(fd.sceneType || '', ev);
+    }
+  }
+
+  function syncBarrierGateVisuals(sceneType, ev) {
+    const v = (ev && ev.visual) || {};
+    const doorBar = $('bg-door-barrier');
+    if (doorBar) {
+      doorBar.classList.toggle('is-open', !!ev.passable);
+      doorBar.textContent = ev.passable ? '🔓開通' : '🔒扉';
+    }
+
+    if (sceneType === 'trap') {
+      const trapWrap = puzzle.objEls.trap;
+      const card = $('bg-trap-card');
+      if (trapWrap) {
+        trapWrap.classList.toggle('is-css-hidden', v.mode === 'hidden');
+        trapWrap.style.opacity = v.mode === 'transparent' ? '0.12' : '1';
       }
-      if (ldWrap) {
-        ldWrap.style.transform = '';
-        const tf = extractLastCssValue(css, 'transform');
-        // ユーザー入力CSS値は必ずサニタイザ（applySafeCssDeclarations）経由で適用する
-        if (tf) applySafeCssDeclarations(ldWrap, 'transform: ' + tf);
-        if (ld) ld.style.transform = 'none';
+      if (card) {
+        card.classList.toggle('is-commented', v.mode === 'commented');
+        card.classList.toggle('is-shrunk', v.mode === 'shrunk');
+        card.textContent = ev.statusLabel || 'トゲ罠';
       }
-    } else if (stageId === 'f12-pointer-glass') {
+    } else if (sceneType === 'gate-btn') {
+      const btn = $('bg-switch-btn');
+      const gateWrap = puzzle.objEls.gate;
+      const gateCard = $('bg-gate-card');
+      if (btn) {
+        btn.classList.toggle('is-unlocked', !!v.btnUnlocked);
+        btn.textContent = v.btnUnlocked ? 'READY!' : 'LOCKED';
+      }
+      if (gateWrap) {
+        gateWrap.classList.toggle('is-css-hidden', v.gateMode === 'hidden');
+        gateWrap.style.opacity = v.gateMode === 'transparent' ? '0.12' : '1';
+      }
+      if (gateCard) {
+        gateCard.classList.toggle('is-opened', v.gateMode === 'opened' || v.gateMode === 'lifted');
+        gateCard.textContent = ev.statusLabel || '鉄格子';
+      }
+    } else if (sceneType === 'flex-switch' || sceneType === 'boulder') {
+      const track = $('bg-flex-track');
+      const sw = $('bg-track-switch');
+      const box = $('bg-track-box');
+      const isRight = !!(v.alignedRight || v.boulderMode === 'rolled' || v.boulderMode === 'shifted');
+      if (track) track.classList.toggle('is-right', isRight);
+      if (sw) {
+        sw.classList.toggle('is-on', isRight);
+        sw.textContent = isRight ? 'ON!' : 'SW';
+      }
+      if (box) {
+        box.classList.toggle('is-round', v.boulderMode === 'rolled');
+      }
+    } else if (sceneType === 'flood') {
+      const tank = $('bg-tank-card');
+      const waterWrap = puzzle.objEls.water;
+      const waterCard = $('bg-water-card');
+      if (tank) tank.classList.toggle('is-clipped', v.floodMode === 'clipped');
+      if (waterWrap) {
+        waterWrap.classList.toggle('is-css-hidden', v.floodMode === 'hidden' || v.floodMode === 'clipped');
+        waterWrap.style.opacity = v.floodMode === 'transparent' ? '0.12' : '1';
+      }
+      if (waterCard) {
+        waterCard.classList.toggle('is-drained', v.floodMode === 'drained');
+      }
+    } else if (sceneType === 'gap-spikes') {
+      const wrap = puzzle.objEls.spikes;
+      const col = $('bg-spikes-col');
+      if (wrap) {
+        wrap.classList.toggle('is-css-hidden', v.spikeMode === 'hidden');
+        wrap.style.opacity = v.spikeMode === 'transparent' ? '0.12' : '1';
+      }
+      if (col) {
+        col.classList.toggle('is-gapped', v.spikeMode === 'gapped');
+        col.classList.toggle('is-spread', v.spikeMode === 'spread');
+      }
+    } else if (sceneType === 'zindex-key') {
+      const keyWrap = puzzle.objEls.hiddenKey;
+      const wallWrap = puzzle.objEls.coverWall;
+      if (wallWrap) {
+        wallWrap.classList.toggle('is-css-hidden', !!v.wallHidden);
+        wallWrap.style.zIndex = v.keyOnTop ? '1' : '6';
+      }
+      if (keyWrap) {
+        keyWrap.style.zIndex = v.keyOnTop ? '8' : '2';
+      }
+    } else if (sceneType === 'ladder') {
+      const lad = $('bg-ladder-card');
+      if (lad) {
+        lad.classList.toggle('is-rot90', v.ladderMode === 'rot90');
+        lad.classList.toggle('is-rotneg90', v.ladderMode === 'rotNeg90');
+        lad.classList.toggle('is-tall', v.ladderMode === 'tall');
+      }
+    } else if (sceneType === 'bs-bridge') {
+      const bar = $('bg-bs-bridge-bar');
+      if (bar) {
+        bar.style.width = (v.widthPct || 20) + '%';
+        bar.classList.toggle('is-ok', !!ev.passable);
+        bar.textContent = v.label || '橋';
+      }
+    } else if (sceneType === 'bs-lift') {
+      const shaft = $('bg-lift-shaft');
+      if (shaft) shaft.classList.toggle('is-top', !!v.liftTop);
+    } else if (sceneType === 'bs-order') {
+      const passWrap = puzzle.objEls.passPanel;
+      const wallWrap = puzzle.objEls.wallPanel;
+      if (wallWrap) {
+        wallWrap.classList.toggle('is-css-hidden', !!v.wallHidden);
+        wallWrap.style.opacity = !v.wallHidden && v.wallTransparent ? '0.12' : '1';
+        wallWrap.style.top = v.passOnTop ? (112 / STAGE_H) * 100 + '%' : (18 / STAGE_H) * 100 + '%';
+      }
+      if (passWrap) {
+        passWrap.style.top = v.passOnTop ? (18 / STAGE_H) * 100 + '%' : (112 / STAGE_H) * 100 + '%';
+      }
+    } else if (sceneType === 'vault-terminal') {
+      const termVal = $('bg-vt-term-val');
+      const vaultWrap = puzzle.objEls.vault;
+      const vaultEl = $('bg-vt-vault');
+      if (termVal) termVal.textContent = v.termText || '••••';
+      if (vaultWrap) {
+        vaultWrap.classList.toggle('is-css-hidden', v.vaultMode === 'hidden');
+        vaultWrap.classList.toggle('is-transparent-wrap', v.vaultMode === 'transparent');
+      }
+      if (vaultEl) {
+        vaultEl.classList.toggle('is-open', v.vaultMode === 'open');
+        vaultEl.classList.toggle('is-shrunk', v.vaultMode === 'shrunk');
+        vaultEl.style.opacity = v.vaultMode === 'transparent' ? '0.12' : '1';
+        vaultEl.textContent = v.vaultMode === 'open' ? '開錠！' : v.vaultMode === 'shrunk' ? '極小' : '施錠中';
+      }
+    } else if (sceneType === 'pointer-glass') {
       const gWrap = puzzle.objEls.glassCover;
-      const gBox = $('puzzle-f12-glass');
-      const gate = $('puzzle-f12-gate');
+      const gBox = $('bg-pg-glass');
+      const openBtn = $('bg-pg-open-btn');
+      const gate = $('bg-pg-gate');
       const css = extractCssDeclarations(puzzle.appliedValues['glassCover:css'] || '');
-      const pe = extractLastCssValue(css, 'pointer-events').toLowerCase();
-      const disp = extractLastCssValue(css, 'display').toLowerCase();
-      const vis = extractLastCssValue(css, 'visibility').toLowerCase();
-      const opVal = parseFloat(extractLastCssValue(css, 'opacity'));
-      const pos = extractLastCssValue(css, 'position').toLowerCase() || 'relative';
-      const ziVal = parseInt(extractLastCssValue(css, 'z-index'), 10);
-      const layerBehind = pos !== 'static' && Number.isFinite(ziVal) && ziVal < 10;
-      const passThrough = disp === 'none' || vis === 'hidden' || pe === 'none' || layerBehind;
-      const transparent = disp !== 'none' && (vis === 'hidden' || (Number.isFinite(opVal) && opVal <= 0.1));
       if (gWrap) {
-        gWrap.style.pointerEvents = passThrough ? 'none' : 'auto';
-        gWrap.style.zIndex = pos === 'static' ? '12' : Number.isFinite(ziVal) ? String(ziVal) : '12';
-        gWrap.classList.toggle('is-css-hidden', disp === 'none');
-        gWrap.classList.toggle('is-transparent-wrap', transparent);
+        gWrap.style.pointerEvents = v.passThrough ? 'none' : 'auto';
+        gWrap.style.zIndex = String(v.zIndex !== undefined ? v.zIndex : 12);
+        gWrap.classList.toggle('is-css-hidden', !!v.hidden);
+        gWrap.classList.toggle('is-transparent-wrap', !!v.transparent);
       }
       if (gBox) {
         gBox.style.cssText = '';
         applySafeCssDeclarations(gBox, css);
-        // 親が透過状態なら子が pointer-events: auto 等で上書きしてクリックを奪わないよう強制する
-        if (passThrough) gBox.style.pointerEvents = 'none';
+        // 親が透過状態なら子が pointer-events: auto 等でクリックを奪わないよう強制する
+        if (v.passThrough) gBox.style.pointerEvents = 'none';
+      }
+      if (openBtn) {
+        // ガラス未突破の間は Tab フォーカス＋Enter/Space でのバイパスを物理的に防ぐ
+        openBtn.disabled = !v.passThrough;
+        openBtn.tabIndex = v.passThrough ? 0 : -1;
       }
       if (gate) {
-        gate.classList.toggle('is-open', !!puzzle.glassOpened);
-        gate.textContent = puzzle.glassOpened ? '開門！' : '閉門';
+        gate.classList.toggle('is-open', !!v.opened);
+        gate.textContent = v.opened ? '開門！' : '閉門';
       }
-    } else if (stageId === 'f13-specificity-lock') {
-      const rawCss = puzzle.appliedValues['lockDevice:css'] || '';
-      const resolved = resolveSpecificityCss(rawCss, { id: 'gate-lock', classes: ['lock-box'], tag: 'div' });
-      const bg = resolved['background-color'] || 'red';
-      const isOpen = isGreenColorValue(bg);
-      const lockEl = $('puzzle-f13-lock');
-      const wallEl = $('puzzle-lock-wall');
-      if (lockEl) {
-        lockEl.style.backgroundColor = '';
-        applySafeCssDeclarations(lockEl, 'background-color: ' + bg);
-        lockEl.textContent = isOpen ? 'OPEN!' : 'LOCK';
+    } else if (sceneType === 'specificity-lock') {
+      const lk = $('bg-sp-lock');
+      const lwWrap = puzzle.objEls.lockWall;
+      const lw = $('bg-lock-wall');
+      if (lk) {
+        lk.style.backgroundColor = '';
+        if (v.bg) applySafeCssDeclarations(lk, 'background-color: ' + v.bg);
+        lk.textContent = v.open ? 'OPEN!' : 'LOCK';
       }
-      if (wallEl) {
-        wallEl.classList.toggle('is-open', isOpen);
-        wallEl.textContent = isOpen ? '開通' : '封鎖中';
+      if (lwWrap) lwWrap.classList.toggle('is-css-hidden', !!v.wallHidden);
+      if (lw) {
+        lw.classList.toggle('is-open', !!v.open);
+        lw.textContent = v.open ? '開通' : '封鎖中';
       }
-    } else if (stageId === 'f14-border-box-floor') {
-      const css = extractCssDeclarations(puzzle.appliedValues['colFloor:css'] || '');
-      const row = $('puzzle-f14-row');
+    } else if (sceneType === 'border-box-floor') {
+      const row = $('bg-bb-row');
       if (row) {
-        row.querySelectorAll('.puzzle-f14-col').forEach(function (col) {
+        row.querySelectorAll('.bg-bb-col').forEach(function (col) {
           col.style.cssText = '';
-          applySafeCssDeclarations(col, css);
+          if (v.css) applySafeCssDeclarations(col, v.css);
         });
       }
-    } else if (stageId === 'f15-combo-debug') {
-      const css = extractCssDeclarations(puzzle.appliedValues['comboPanel:css'] || '');
-      const panel = $('puzzle-f15-panel');
-      const wallEl = $('puzzle-lock-wall');
-      const pos = extractLastCssValue(css, 'position').toLowerCase() || 'static';
-      const zi = parseInt(extractLastCssValue(css, 'z-index'), 10);
-      const bgGreen = hasValidBgGreen(css);
-      const isOpen = pos !== 'static' && Number.isFinite(zi) && zi > 10 && bgGreen;
+    } else if (sceneType === 'combo-debug') {
+      const cover = $('bg-cd-cover');
+      const panel = $('bg-cd-panel');
+      const lwWrap = puzzle.objEls.lockWall;
+      const lw = $('bg-lock-wall');
+      if (cover) {
+        cover.style.cssText = '';
+        if (v.coverCss) applySafeCssDeclarations(cover, v.coverCss);
+        cover.classList.toggle('is-css-hidden', !!v.coverHidden);
+      }
       if (panel) {
         panel.style.cssText = '';
-        applySafeCssDeclarations(panel, css);
-        panel.textContent = isOpen ? '起動OK!' : '起動盤';
+        if (v.panelCss) applySafeCssDeclarations(panel, v.panelCss);
+        panel.textContent = v.open ? '起動OK!' : '起動盤';
       }
-      if (wallEl) {
-        wallEl.classList.toggle('is-open', isOpen);
-        wallEl.textContent = isOpen ? '開通' : '封鎖中';
+      if (lwWrap) lwWrap.classList.toggle('is-css-hidden', !!v.wallHidden);
+      if (lw) {
+        lw.classList.toggle('is-open', !!v.open);
+        lw.textContent = v.open ? '開通' : '封鎖中';
       }
     }
+  }
+
+  function buildBarrierObstacles(fd) {
+    const ev = puzzle.evalState || { passable: false };
+    const st = fd.sceneType || '';
+    const obs = [];
+    if (ev.passable) return obs;
+
+    const objMap = {
+      trap: 'trap',
+      'gate-btn': 'gate',
+      flood: 'water',
+      'gap-spikes': 'spikes',
+      'bs-lift': 'shaft',
+      'bs-order': 'wallPanel',
+      'vault-terminal': 'vault',
+      'specificity-lock': 'lockWall',
+      'combo-debug': 'lockWall'
+    };
+
+    if (st === 'bs-bridge') {
+      // 谷（left: 34% = 136px, width: 24% = 96px）に正確に合わせる
+      obs.push({ x: 136, y: 0, w: 96, h: STAGE_H, msg: ev.blockMsg || '橋が届いていない！' });
+    } else if (st === 'border-box-floor') {
+      // 谷（left: 23% = 92px, width: 56% = 224px）
+      obs.push({ x: 92, y: 0, w: 224, h: STAGE_H, msg: ev.blockMsg || '足場が 2 段に崩れていて谷を渡れない！' });
+    } else if (st === 'pointer-glass') {
+      obs.push({ x: 266, y: 0, w: 44, h: STAGE_H, msg: ev.blockMsg || '扉が閉まっている。開門ボタンを押そう。' });
+    } else if (st === 'ladder') {
+      obs.push({ x: 208, y: 0, w: 192, h: STAGE_H, msg: ev.blockMsg || '崖が高くて登れない！' });
+    } else if (Object.prototype.hasOwnProperty.call(objMap, st)) {
+      const target = findPuzzleObject(objMap[st]);
+      const bx = target ? target.x : 160;
+      const bw = target ? target.w : 72;
+      obs.push({ x: bx, y: 0, w: bw, h: STAGE_H, msg: ev.blockMsg || '障害物に阻まれて進めない！' });
+    }
+    return obs;
   }
 
   function puzzleTick(nowMs) {
@@ -2219,13 +2400,11 @@
 
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - puzzle.lastFrameMs) / 1000));
     puzzle.lastFrameMs = nowMs;
-
     if (puzzle.lockedMessageCooldown > 0) puzzle.lockedMessageCooldown -= dt;
 
     if (!state.isRunning) {
       let vx = 0;
       let vy = 0;
-
       if (puzzle.keys.left) vx -= 1;
       if (puzzle.keys.right) vx += 1;
       if (puzzle.keys.up) vy -= 1;
@@ -2236,249 +2415,144 @@
         vy *= inv;
       }
 
-      const stageId = puzzle.floorData.id;
+      const fd = puzzle.floorData;
+      const mech = fd.mechanic;
+      const g = fd.puzzle.goalRect;
       const signDef = findPuzzleObject('sign');
-      const rockDef = stageId === 'f1-img-src' ? findPuzzleObject('rock') : null;
+      const rockDef = mech === 'door-key' ? findPuzzleObject('rock') : null;
       const canCollideSign = signDef && !isPuzzleObjDisplayNone('sign');
-      const canCollideRock = stageId === 'f1-img-src' && is1FRockSolid();
+      const canCollideRock = mech === 'door-key' && isDoorKeyRockSolid();
+      const isGoalDoorLocked =
+        (mech === 'door-key' && !isDoorKeyPassable()) ||
+        (mech === 'barrier-gate' && puzzle.evalState && !puzzle.evalState.passable);
 
       let wall3State = null;
       let wall3Hidden = false;
       let wall3Transparent = false;
-      let gate3Hidden = false;
-      let wall3Obstacles = [];
-      if (stageId === 'f3-unclosed-tag') {
+      const wallObstacles = [];
+
+      if (mech === 'unclosed-wall') {
         wall3State = evaluateUnclosedWallHtml(puzzle.appliedValues['passage:html'] || '');
         const rawPassageCss = puzzle.appliedValues['passage:css'] || '';
         const wall3Css = extractCssForSelector(rawPassageCss, '.wall');
         const gate3Css = extractCssForSelector(rawPassageCss, '.gate');
         wall3Hidden = extractLastCssValue(wall3Css, 'display').toLowerCase() === 'none';
-        gate3Hidden = extractLastCssValue(gate3Css, 'display').toLowerCase() === 'none';
+        const gate3Hidden = extractLastCssValue(gate3Css, 'display').toLowerCase() === 'none';
         const opVal = extractLastCssValue(wall3Css, 'opacity');
         wall3Transparent = !wall3Hidden && opVal !== '' && parseFloat(opVal) <= 0.1;
 
         if (!wall3State.wallClosed || wall3State.gateMissing) {
-          wall3Obstacles.push({ x: 136, y: 0, w: 128, h: STAGE_H, kind: 'swallowed' });
+          wallObstacles.push({ x: 136, y: 0, w: 128, h: STAGE_H, kind: 'swallowed' });
         } else if (gate3Hidden) {
-          if (!wall3Hidden) {
-            wall3Obstacles.push({ x: 136, y: 0, w: 128, h: 96, kind: 'wall' });
-          }
-          wall3Obstacles.push({ x: 136, y: 96, w: 128, h: STAGE_H - 96, kind: 'gate-hidden' });
+          if (!wall3Hidden) wallObstacles.push({ x: 136, y: 0, w: 128, h: 96, kind: 'wall' });
+          wallObstacles.push({ x: 136, y: 96, w: 128, h: STAGE_H - 96, kind: 'gate-hidden' });
         } else if (!wall3State.gateClosed) {
-          if (!wall3Hidden) {
-            wall3Obstacles.push({ x: 136, y: 0, w: 128, h: 96, kind: 'wall' });
-          }
-          wall3Obstacles.push({ x: 136, y: 96, w: 128, h: STAGE_H - 96, kind: 'gate-blocked' });
+          if (!wall3Hidden) wallObstacles.push({ x: 136, y: 0, w: 128, h: 96, kind: 'wall' });
+          wallObstacles.push({ x: 136, y: 96, w: 128, h: STAGE_H - 96, kind: 'gate-blocked' });
         } else {
-          if (!wall3Hidden) {
-            wall3Obstacles.push({ x: 136, y: 0, w: 128, h: 96, kind: 'wall' });
-          }
-          wall3Obstacles.push({ x: 136, y: 202, w: 128, h: 18, kind: 'edge' });
+          if (!wall3Hidden) wallObstacles.push({ x: 136, y: 0, w: 128, h: 96, kind: 'wall' });
+          wallObstacles.push({ x: 136, y: 202, w: 128, h: 18, kind: 'edge' });
         }
-      } else if (stageId === 'f5-disabled-bridge') {
-        if (!puzzle.bridgeLowered) {
-          wall3Obstacles.push({ x: 168, y: 0, w: 72, h: STAGE_H, kind: 'generic-blocked', msg: '跳ね橋が上がったまま渡れない。' });
-        } else {
-          // 橋が下りた後は、見た目通り橋のY範囲（90..143px）のみ通行可能にする
-          wall3Obstacles.push({ x: 168, y: 0, w: 72, h: 90, kind: 'generic-blocked', msg: '川の上は渡れない！跳ね橋の上を通ろう。' });
-          wall3Obstacles.push({ x: 168, y: 143, w: 72, h: STAGE_H - 143, kind: 'generic-blocked', msg: '川の上は渡れない！跳ね橋の上を通ろう。' });
-        }
-      } else if (stageId === 'f6-visibility-barrier') {
-        const bCss = extractCssDeclarations(puzzle.appliedValues['barrier:css'] || '');
-        const bGone = isHtmlCommentedOut(puzzle.appliedValues['barrier:html'] || '') || extractLastCssValue(bCss, 'display').toLowerCase() === 'none';
-        if (!bGone) {
-          const bVis = extractLastCssValue(bCss, 'visibility').toLowerCase();
-          const bOp = parseFloat(extractLastCssValue(bCss, 'opacity'));
-          const invisible = bVis === 'hidden' || (Number.isFinite(bOp) && bOp <= 0.1);
-          wall3Obstacles.push({
-            x: 168,
-            y: 0,
-            w: 58,
-            h: STAGE_H,
-            kind: 'generic-blocked',
-            msg: invisible ? '見えない壁にぶつかった！存在は残っている。' : 'レーザー壁に阻まれて通れない。'
-          });
-        }
-      } else if (stageId === 'f7-password-vault') {
-        const termParsed = parseHtmlTag(puzzle.appliedValues['terminal:html'] || '');
-        const tType = String((termParsed.attrs && termParsed.attrs.type) || 'password').toLowerCase();
-        const termUnlocked = /^(text|number|search|email|tel|url)$/.test(tType);
-        const vParsed = parseHtmlTag(puzzle.appliedValues['vault:html'] || '');
-        const vCode = (vParsed.attrs && vParsed.attrs['data-code']) || '';
-        if (!termUnlocked) {
-          wall3Obstacles.push({ x: 204, y: 0, w: 62, h: STAGE_H, kind: 'generic-blocked', msg: 'まずは左の暗証端末の伏せ字を解除して番号を確認しよう！' });
-        } else if (vCode !== '4829') {
-          wall3Obstacles.push({ x: 204, y: 0, w: 62, h: STAGE_H, kind: 'generic-blocked', msg: '金庫扉は施錠されたままだ。' });
-        }
-      } else if (stageId === 'f8-flex-gap') {
-        const sCss = extractCssDeclarations(puzzle.appliedValues['spikeRow:css'] || '');
-        const sDisp = extractLastCssValue(sCss, 'display').toLowerCase();
-        const sJc = extractLastCssValue(sCss, 'justify-content').toLowerCase();
-        const sGap = parsePxValue(extractLastCssValue(sCss, 'gap'), 4);
-        const wideEnough = sDisp === 'flex' && (sGap >= 44 || /^(space-between|space-around|space-evenly)$/.test(sJc));
-        if (!wideEnough) {
-          wall3Obstacles.push({ x: 0, y: 92, w: STAGE_W, h: 44, kind: 'generic-blocked', msg: 'トゲの間が狭くて通り抜けられない！' });
-        } else {
-          // 左右のトゲ本体は引き続き障害物にし、中央の隙間だけ通れるようにする
-          wall3Obstacles.push({ x: 0, y: 92, w: 146, h: 44, kind: 'generic-blocked', msg: 'トゲに阻まれて通れない！中央の隙間を通ろう。' });
-          wall3Obstacles.push({ x: 254, y: 92, w: STAGE_W - 254, h: 44, kind: 'generic-blocked', msg: 'トゲに阻まれて通れない！中央の隙間を通ろう。' });
-        }
-      } else if (stageId === 'f9-overflow-flood') {
-        const rawCss = puzzle.appliedValues['tank:css'] || '';
-        const tCss = extractCssForSelector(rawCss, '.tank');
-        const tDisp = extractLastCssValue(tCss, 'display').toLowerCase();
-        const ov = extractLastCssValue(tCss, 'overflow').toLowerCase();
-        const wCss = extractCssForSelector(rawCss, '.water');
-        const wDisp = extractLastCssValue(wCss, 'display').toLowerCase();
-        const wOp = parseFloat(extractLastCssValue(wCss, 'opacity'));
-        if (tDisp !== 'none' && wDisp !== 'none' && !/^(hidden|auto|scroll|clip)$/.test(ov)) {
-          wall3Obstacles.push({
-            x: 136,
-            y: 75,
-            w: 128,
-            h: STAGE_H - 75,
-            kind: 'generic-blocked',
-            msg: Number.isFinite(wOp) && wOp <= 0.1 ? '透明になっただけで水が溢れたまま通れない！' : '溢れた水に阻まれて通れない。'
-          });
-        }
-      } else if (stageId === 'f11-rotate-ladder') {
-        const ldCss = extractCssDeclarations(puzzle.appliedValues['ladder:css'] || '');
-        if (!isVerticalRotation(ldCss)) {
-          wall3Obstacles.push({ x: 0, y: 58, w: STAGE_W, h: 96, kind: 'generic-blocked', msg: '崖が高くて登れない！ハシゴが横倒しのままだ。' });
-        } else {
-          // ハシゴを立てた後は、ハシゴ幅（x: 170..230）のみ登れるようにする
-          wall3Obstacles.push({ x: 0, y: 58, w: 170, h: 96, kind: 'generic-blocked', msg: '崖は登れない！ハシゴの上を通ろう。' });
-          wall3Obstacles.push({ x: 230, y: 58, w: STAGE_W - 230, h: 96, kind: 'generic-blocked', msg: '崖は登れない！ハシゴの上を通ろう。' });
-        }
-      } else if (stageId === 'f12-pointer-glass' && !puzzle.glassOpened) {
-        wall3Obstacles.push({ x: 266, y: 0, w: 44, h: STAGE_H, kind: 'generic-blocked', msg: '扉は閉まっている。開門ボタンを押そう。' });
-      } else if (stageId === 'f13-specificity-lock') {
-        const resolved = resolveSpecificityCss(puzzle.appliedValues['lockDevice:css'] || '', { id: 'gate-lock', classes: ['lock-box'], tag: 'div' });
-        if (!isGreenColorValue(resolved['background-color'] || 'red')) {
-          wall3Obstacles.push({ x: 176, y: 0, w: 48, h: STAGE_H, kind: 'generic-blocked', msg: 'ロック装置が赤いままのため通れない。' });
-        }
-      } else if (stageId === 'f15-combo-debug') {
-        const cCss = extractCssDeclarations(puzzle.appliedValues['comboPanel:css'] || '');
-        const pos = extractLastCssValue(cCss, 'position').toLowerCase() || 'static';
-        const zi = parseInt(extractLastCssValue(cCss, 'z-index'), 10);
-        const bgGreen = hasValidBgGreen(cCss);
-        if (!(pos !== 'static' && Number.isFinite(zi) && zi > 10 && bgGreen)) {
-          wall3Obstacles.push({ x: 176, y: 0, w: 48, h: STAGE_H, kind: 'generic-blocked', msg: '起動パネルがまだ正常に動いていない。' });
-        }
+      } else if (mech === 'barrier-gate') {
+        buildBarrierObstacles(fd).forEach(function (ob) {
+          wallObstacles.push(ob);
+        });
+      }
+
+      if (isGoalDoorLocked) {
+        wallObstacles.push({
+          x: g.x,
+          y: g.y,
+          w: g.w,
+          h: g.h,
+          kind: 'locked-goal',
+          msg: (puzzle.evalState && puzzle.evalState.blockMsg) || '扉には鍵がかかっている。'
+        });
       }
 
       let hitSign = false;
       let hitRock = false;
-      let hitWall3 = null;
+      let hitObstacle = null;
 
-      // X軸移動 & 衝突解決
+      // X軸移動
       const nextX = Math.max(0, Math.min(STAGE_W - PLAYER_W, puzzle.px + vx * PLAYER_SPEED * dt));
       const rectX = { x: nextX, y: puzzle.py, w: PLAYER_W, h: PLAYER_H };
-      const blockedWallX = wall3Obstacles.find(function (ob) {
+      const blockedX = wallObstacles.find(function (ob) {
         return rectsOverlap(rectX, ob);
       });
       if (canCollideSign && rectsOverlap(rectX, { x: signDef.x, y: signDef.y, w: signDef.w, h: signDef.h })) {
         hitSign = true;
       } else if (canCollideRock && rectsOverlap(rectX, { x: rockDef.x, y: rockDef.y, w: rockDef.w, h: rockDef.h })) {
         hitRock = true;
-      } else if (blockedWallX) {
-        hitWall3 = blockedWallX;
+      } else if (blockedX) {
+        hitObstacle = blockedX;
       } else {
         puzzle.px = nextX;
       }
 
-      // Y軸移動 & 衝突解決
+      // Y軸移動
       const nextY = Math.max(0, Math.min(STAGE_H - PLAYER_H, puzzle.py + vy * PLAYER_SPEED * dt));
       const rectY = { x: puzzle.px, y: nextY, w: PLAYER_W, h: PLAYER_H };
-      const blockedWallY = wall3Obstacles.find(function (ob) {
+      const blockedY = wallObstacles.find(function (ob) {
         return rectsOverlap(rectY, ob);
       });
       if (canCollideSign && rectsOverlap(rectY, { x: signDef.x, y: signDef.y, w: signDef.w, h: signDef.h })) {
         hitSign = true;
       } else if (canCollideRock && rectsOverlap(rectY, { x: rockDef.x, y: rockDef.y, w: rockDef.w, h: rockDef.h })) {
         hitRock = true;
-      } else if (blockedWallY) {
-        if (!hitWall3) hitWall3 = blockedWallY;
+      } else if (blockedY) {
+        if (!hitObstacle) hitObstacle = blockedY;
       } else {
         puzzle.py = nextY;
       }
 
-      if (hitWall3 && puzzle.lockedMessageCooldown <= 0) {
+      if (hitObstacle && puzzle.lockedMessageCooldown <= 0) {
         puzzle.lockedMessageCooldown = 0.85;
-        if (hitWall3.kind === 'generic-blocked') {
-          setFeedback($('stage-feedback'), hitWall3.msg || '道が塞がれている。', 'fail');
-        } else if (hitWall3.kind === 'gate-hidden') {
+        if (hitObstacle.msg) {
+          setFeedback($('stage-feedback'), hitObstacle.msg, 'fail');
+        } else if (hitObstacle.kind === 'gate-hidden') {
           setFeedback($('stage-feedback'), '通路が消えていて渡れない。', 'fail');
-        } else if (hitWall3.kind === 'gate-blocked') {
+        } else if (hitObstacle.kind === 'gate-blocked') {
           setFeedback($('stage-feedback'), '通路が塞がれて通れない。', 'fail');
-        } else if (hitWall3.kind === 'swallowed') {
-          if (wall3State && wall3State.reason === 'gate-missing' && wall3State.wallClosed) {
-            setFeedback($('stage-feedback'), '通路が見つからず渡れない。', 'fail');
-          } else if (wall3Hidden || (wall3State && wall3State.gateMissing)) {
-            setFeedback($('stage-feedback'), '通路ごと消えてしまって渡れない。', 'fail');
-          } else if (wall3Transparent) {
-            setFeedback($('stage-feedback'), '見えない壁にぶつかった。', 'fail');
-          } else {
-            setFeedback($('stage-feedback'), '壁に塞がれて通れない。', 'fail');
-          }
-        } else if (hitWall3.kind === 'wall') {
+        } else if (hitObstacle.kind === 'swallowed') {
           setFeedback(
             $('stage-feedback'),
-            wall3Transparent ? '見えない壁にぶつかった。' : '上の壁は通れない。',
-            'info'
+            wall3Transparent ? '見えない壁にぶつかった。' : '壁に塞がれて通れない。',
+            'fail'
           );
+        } else if (hitObstacle.kind === 'wall') {
+          setFeedback($('stage-feedback'), wall3Transparent ? '見えない壁にぶつかった。' : '上の壁は通れない。', 'info');
         }
       }
 
       const pRect = { x: puzzle.px, y: puzzle.py, w: PLAYER_W, h: PLAYER_H };
 
-      // 札（看板）への接触イベント（全フロア共通：吹き出し＋メッセージ）
       if (hitSign && puzzle.lockedMessageCooldown <= 0) {
         puzzle.lockedMessageCooldown = 0.7;
-        const htmlTab =
-          signDef && Array.isArray(signDef.tabs)
-            ? signDef.tabs.find(function (t) {
-                return t.key === 'html';
-              })
-            : null;
-        const parsedSign =
-          htmlTab && !htmlTab.readOnly && puzzle.appliedValues['sign:html'] !== undefined
-            ? parseHtmlTag(puzzle.appliedValues['sign:html'])
-            : { tag: 'p', innerText: '' };
-        const signText =
-          htmlTab && !htmlTab.readOnly && puzzle.appliedValues['sign:html'] !== undefined
-            ? parsedSign.innerText || (signDef && signDef.signMessage) || '看板'
-            : (signDef && signDef.signMessage) || '看板';
-        const prefix = isPuzzleObjTransparent('sign') ? '見えない看板にぶつかった！ ' : '';
-        showSignPopup(puzzle.objEls.sign, signDef, signText, parsedSign.tag);
-        setFeedback($('stage-feedback'), prefix + '📋 看板：「' + signText + '」', 'info');
+        const signText = (signDef && signDef.signMessage) || '看板';
+        showSignPopup(puzzle.objEls.sign, signDef, signText, 'p');
+        setFeedback($('stage-feedback'), '📋 看板：「' + signText + '」', 'info');
       }
 
-      // 1F 岩／鍵の接触イベント
       if (hitRock) {
-        if (is1FRockKey()) {
+        if (isDoorKeyRockKey()) {
           puzzle.hasKey = true;
           puzzle.doorOpen = true;
           syncPuzzleVisuals();
-          $('puzzle-key-status').textContent = '状態：鍵GET！扉が開いた！';
           setFeedback($('stage-feedback'), '鍵を手に入れて扉が開いた！', 'success');
         } else if (puzzle.lockedMessageCooldown <= 0) {
           puzzle.lockedMessageCooldown = 0.8;
-          const rockParsed = parseHtmlTag(puzzle.appliedValues['rock:html'] || '');
-          const isBroken = rockParsed.tag === 'img' && !rockParsed.attrs.src;
           setFeedback(
             $('stage-feedback'),
             isPuzzleObjTransparent('rock')
               ? '見えない何かにぶつかった！透明にしても存在は残っているようだ。'
-              : isBroken
-                ? '壊れた画像が道を塞いでいる。'
-                : '岩が道を塞いでいる。',
+              : '岩が道を塞いでいる。',
             'fail'
           );
         }
       }
 
-      if (stageId === 'f2-font-size') {
+      if (mech === 'bridge-valley') {
         const valleyEl = $('puzzle-valley-bg');
         const glyphEl = $('puzzle-bridge-glyph');
         const wrapEl = puzzle.objEls.bridge;
@@ -2502,153 +2576,79 @@
             const onBridgeY =
               pCenterY >= bridgeCenterY - bridgeHalfH && pCenterY <= bridgeCenterY + bridgeHalfH;
 
-            if (!validShape) {
+            if (!validShape || !onBridgeX || !onBridgeY) {
               state.mistakeCount += 1;
-              puzzle.px = puzzle.floorData.puzzle.startPos.x;
-              puzzle.py = puzzle.floorData.puzzle.startPos.y;
-              const isEmptyBridge = !String(glyphEl.textContent || '').trim();
+              puzzle.px = fd.puzzle.startPos.x;
+              puzzle.py = fd.puzzle.startPos.y;
               setFeedback(
                 $('stage-feedback'),
-                isEmptyBridge ? '足場がなく、谷に落ちてしまった！' : '橋の形になっておらず、すき間から落ちてしまった！',
-                'fail'
-              );
-            } else if (!onBridgeX || !onBridgeY) {
-              state.mistakeCount += 1;
-              puzzle.px = puzzle.floorData.puzzle.startPos.x;
-              puzzle.py = puzzle.floorData.puzzle.startPos.y;
-              setFeedback(
-                $('stage-feedback'),
-                !onBridgeY ? '橋の上を通らないと谷に落ちてしまう！' : '橋が届かず、谷に落ちてしまった！',
+                !validShape
+                  ? '橋の形になっておらず谷に落ちてしまった！'
+                  : !onBridgeY
+                    ? '橋の上を通らないと谷に落ちてしまう！'
+                    : '橋が届かず、谷に落ちてしまった！',
                 'fail'
               );
             }
           }
         }
-      } else if (stageId === 'f10-nowrap-bridge') {
-        const valleyEl = $('puzzle-valley-bg');
-        const wbEl = $('puzzle-f10-wrapbridge');
-        const pEl = puzzle.playerEl;
-        if (valleyEl && pEl) {
-          const vRect = valleyEl.getBoundingClientRect();
-          const pr = pEl.getBoundingClientRect();
-          const pCenterX = pr.left + pr.width / 2;
-          const pCenterY = pr.top + pr.height / 2;
-          if (pCenterX > vRect.left + 4 && pCenterX < vRect.right - 4) {
-            const bCss = extractCssDeclarations(puzzle.appliedValues['wrapBridge:css'] || '');
-            const ws = extractLastCssValue(bCss, 'white-space').toLowerCase();
-            const wPx = parsePxValue(extractLastCssValue(bCss, 'width'), 60);
-            const okSpan = ws === 'nowrap' || wPx >= 200;
-            const bRect = wbEl ? wbEl.getBoundingClientRect() : null;
-            const onBridgeY = !!bRect && pCenterY >= bRect.top - 8 && pCenterY <= bRect.bottom + 8;
-            if (!okSpan || !onBridgeY) {
-              state.mistakeCount += 1;
-              puzzle.px = puzzle.floorData.puzzle.startPos.x;
-              puzzle.py = puzzle.floorData.puzzle.startPos.y;
-              setFeedback(
-                $('stage-feedback'),
-                !okSpan ? '橋が途中で途切れて谷に落ちてしまった！' : '橋の上を通らないと谷に落ちてしまう！',
-                'fail'
-              );
-            }
-          }
-        }
-      } else if (stageId === 'f14-border-box-floor') {
-        const valleyEl = $('puzzle-valley-bg');
-        const rowEl = $('puzzle-f14-row');
-        const pEl = puzzle.playerEl;
-        if (valleyEl && pEl) {
-          const vRect = valleyEl.getBoundingClientRect();
-          const pr = pEl.getBoundingClientRect();
-          const pCenterX = pr.left + pr.width / 2;
-          const pCenterY = pr.top + pr.height / 2;
-          if (pCenterX > vRect.left + 4 && pCenterX < vRect.right - 4) {
-            const cols = rowEl ? rowEl.querySelectorAll('.puzzle-f14-col') : [];
-            let singleRow = false;
-            if (cols.length >= 2) {
-              const c1 = cols[0].getBoundingClientRect();
-              const c2 = cols[1].getBoundingClientRect();
-              // 2つの足場が実描画で同じ行（top差6px未満）に並んでいれば1列判定OK
-              singleRow = Math.abs(c1.top - c2.top) < 6 && c1.left < c2.left;
-            }
-            const rRect = rowEl ? rowEl.getBoundingClientRect() : null;
-            const onFloorY = !!rRect && pCenterY >= rRect.top - 8 && pCenterY <= rRect.bottom + 8;
-            if (!singleRow || !onFloorY) {
-              state.mistakeCount += 1;
-              puzzle.px = puzzle.floorData.puzzle.startPos.x;
-              puzzle.py = puzzle.floorData.puzzle.startPos.y;
-              setFeedback(
-                $('stage-feedback'),
-                !singleRow ? '足場が2段に崩れていて谷に落ちてしまった！' : '足場の上を通らないと谷に落ちてしまう！',
-                'fail'
-              );
-            }
-          }
-        }
-      } else if (stageId === 'f4-signal-color') {
-        const stopped = is4FSignalStopped();
+      } else if (mech === 'traffic-signal') {
+        const stopped = isSignalStopped();
+        const vanished = isTrafficCarVanished();
+        const soft = isTrafficCarSoft();
         const carDef = findPuzzleObject('car');
         const cwStart = 130;
         const cwEnd = 250;
 
-        for (let i = 0; i < puzzle.cars.length; i++) {
-          const cx = puzzle.cars[i];
-          const carRight = cx + (carDef ? carDef.w : 46);
-          const onCrosswalk = cx < cwEnd && carRight > cwStart;
+        if (!vanished) {
+          for (let i = 0; i < puzzle.cars.length; i++) {
+            const cx = puzzle.cars[i];
+            const carRight = cx + (carDef ? carDef.w : 46);
+            const onCrosswalk = cx < cwEnd && carRight > cwStart;
 
-          if (!stopped || onCrosswalk) {
-            puzzle.cars[i] -= puzzle.carSpeed * dt;
-            if (!stopped && puzzle.cars[i] < -60) puzzle.cars[i] += STAGE_W;
-          }
+            if (!stopped || onCrosswalk) {
+              puzzle.cars[i] -= puzzle.carSpeed * dt;
+              if (!stopped && puzzle.cars[i] < -60) puzzle.cars[i] += STAGE_W + 60;
+            }
 
-          if (carDef && (!stopped || onCrosswalk)) {
-            const cRect = { x: puzzle.cars[i], y: carDef.y, w: carDef.w, h: carDef.h };
-            if (rectsOverlap(pRect, cRect)) {
-              state.mistakeCount += 1;
-              puzzle.px = puzzle.floorData.puzzle.startPos.x;
-              puzzle.py = puzzle.floorData.puzzle.startPos.y;
-              const redEl = $('signal-lamp-red');
-              const blueEl = $('signal-lamp-blue');
-              const redOn = isCssColorRed(redEl);
-              const blueOff = isCssColorGray(blueEl);
-              setFeedback(
-                $('stage-feedback'),
-                !redOn
-                  ? '赤ランプが点いていないため、車が止まらない。'
-                  : !blueOff
-                    ? '青ランプが消えていないため、車が止まらない。'
-                    : '車に弾き飛ばされてしまった！',
-                'fail'
-              );
-              break;
+            if (!soft && carDef && (!stopped || onCrosswalk)) {
+              const cRect = { x: puzzle.cars[i], y: carDef.y, w: carDef.w, h: carDef.h };
+              if (rectsOverlap(pRect, cRect)) {
+                state.mistakeCount += 1;
+                puzzle.px = fd.puzzle.startPos.x;
+                puzzle.py = fd.puzzle.startPos.y;
+                setFeedback($('stage-feedback'), '暴走車に弾き飛ばされてしまった！', 'fail');
+                break;
+              }
             }
           }
         }
       }
 
-      const g = puzzle.floorData.puzzle.goalRect;
-      if (rectsOverlap({ x: puzzle.px, y: puzzle.py, w: PLAYER_W, h: PLAYER_H }, g)) {
-        if (stageId === 'f1-img-src' && !puzzle.doorOpen) {
-          puzzle.px = Math.min(puzzle.px, g.x - PLAYER_W);
-          if (puzzle.lockedMessageCooldown <= 0) {
-            puzzle.lockedMessageCooldown = 0.8;
-            setFeedback($('stage-feedback'), '扉には鍵がかかっている。', 'fail');
-          }
-        } else {
-          state.isRunning = true;
-          if (Score.ProgressRepository && puzzle.floorData && puzzle.floorData.id) {
-            Score.ProgressRepository.markCleared(puzzle.floorData.id);
-          }
-          if (!puzzle.usedAssist && state.difficulty !== 'easy') {
-            state.challengeClearedCount += 1;
-            setFeedback($('stage-feedback'), '✨ 自力突破！ボーナス獲得して次の階層へ！', 'success');
-          } else {
-            setFeedback($('stage-feedback'), 'ゴール到達！パズル突破おめでとう！', 'success');
-          }
-          schedule(function () {
-            state.isRunning = false;
-            advanceFloor();
-          }, 900);
+      // ゴール到達判定
+      if (!isGoalDoorLocked && rectsOverlap({ x: puzzle.px, y: puzzle.py, w: PLAYER_W, h: PLAYER_H }, g)) {
+        state.isRunning = true;
+        renderPuzzleInspector();
+        const solId = detectCurrentPuzzleSolutionId();
+        const rec = recordStageSolution(fd.id, solId);
+        if (fd.isTutorial && Achievements) {
+          Achievements.markTutorialCompleted();
         }
+        if (!puzzle.usedAssist && state.difficulty !== 'easy') {
+          state.challengeClearedCount += 1;
+        }
+        const achMsg =
+          rec && rec.solution
+            ? rec.isNew
+              ? '🏆 新解法発見！「' + rec.solution.title + '」を記録！'
+              : 'クリア！（解法：' + rec.solution.title + '）'
+            : 'ゴール到達！パズル突破おめでとう！';
+        setFeedback($('stage-feedback'), achMsg, 'success');
+
+        schedule(function () {
+          state.isRunning = false;
+          advanceFloor();
+        }, 950);
       }
 
       syncPuzzlePositions();
@@ -2658,22 +2658,25 @@
   }
 
   // ------------------------------------------------------------------
-  // 5F ボス戦（難易度対応＋Date.now()基準の確実なカウントダウン）
+  // 10F ボス戦（HTML/CSS ＆ Bootstrap 5・毎回ランダム3フェーズ）
   // ------------------------------------------------------------------
   function startBossBattle() {
-    state.bossHp = BOSS_PHASES.length;
+    state.bossHp = state.bossPhases.length;
     state.bossPhaseIndex = 0;
     state.isRunning = false;
     $('chk-no-timer').checked = false;
+    const bossNameEl = $('boss-name');
+    if (bossNameEl) {
+      bossNameEl.textContent = state.courseKey === 'bootstrap' ? 'BOOTSTRAP TITAN' : 'BUG DRAGON';
+    }
     updateHud();
-    // 先に画面表示を確定してからフェーズとタイマーを開始
     showScreen('screen-boss');
     loadBossPhase();
   }
 
   function updateBossHpText() {
     let dots = '';
-    for (let i = 0; i < BOSS_PHASES.length; i++) {
+    for (let i = 0; i < state.bossPhases.length; i++) {
       dots += i < state.bossHp ? '■' : '□';
     }
     $('boss-hp').textContent = 'HP ' + dots;
@@ -2688,21 +2691,11 @@
     );
   }
 
-  function getCurrentBossTab(phase) {
-    const obj = findBossObject(phase, bossState.selectedObjId);
-    if (!obj || !Array.isArray(obj.tabs)) return null;
-    return (
-      obj.tabs.find(function (t) {
-        return t.key === bossState.selectedTabKey;
-      }) || obj.tabs[0]
-    );
-  }
-
   function loadBossPhase() {
     stopBossTimer();
     clearScheduled();
 
-    const phase = BOSS_PHASES[state.bossPhaseIndex];
+    const phase = state.bossPhases[state.bossPhaseIndex];
     if (!phase) {
       finishGame(true);
       return;
@@ -2732,7 +2725,7 @@
     if (bossVp) bossVp.classList.remove('anim-shake');
     if (bossInspector) bossInspector.setRunDisabled(false);
 
-    setFeedback($('boss-feedback'), '時間内にコードで対処して「できた！」を押そう。', 'info');
+    setFeedback($('boss-feedback'), '時間内にコードで対処して「できた！」を押そう（解法は最大3通り）。', 'info');
 
     buildBossScene(phase);
     selectBossObject(bossState.selectedObjId, false);
@@ -2741,7 +2734,8 @@
   }
 
   function selectBossObject(objId, keepTabIfExists) {
-    const phase = BOSS_PHASES[state.bossPhaseIndex];
+    if (state.isRunning) return;
+    const phase = state.bossPhases[state.bossPhaseIndex];
     const obj = findBossObject(phase, objId);
     if (!obj) return;
 
@@ -2753,7 +2747,10 @@
         return t.key === bossState.selectedTabKey;
       })
     ) {
-      bossState.selectedTabKey = sortedTabs[0] ? sortedTabs[0].key : 'html';
+      const firstEditable = sortedTabs.find(function (t) {
+        return !t.readOnly;
+      });
+      bossState.selectedTabKey = (firstEditable || sortedTabs[0] || { key: 'html' }).key;
     }
 
     Object.keys(bossState.objEls).forEach(function (id) {
@@ -2791,15 +2788,16 @@
   }
 
   function buildBossScene(phase) {
-    const phaseId = phase.id;
+    const kind = phase.sceneKind;
     const vp = $('boss-viewport');
     vp.innerHTML = '';
 
+    const bossAssetKey = state.courseKey === 'bootstrap' ? 'bsBoss' : 'boss';
     const topRow = document.createElement('div');
     topRow.className = 'boss-top-row';
-    const boss = Assets.createElement('boss', { extraClass: 'boss-entity' });
+    const boss = Assets.createElement(bossAssetKey, { extraClass: 'boss-entity' });
     boss.id = 'boss-entity';
-    if (phaseId === 'boss-counter') makeBossSelectable(boss, 'boss', 'ボス本体');
+    if (kind === 'counter') makeBossSelectable(boss, 'boss', 'ボス本体');
     const impactFx = document.createElement('div');
     impactFx.id = 'boss-impact-fx';
     impactFx.className = 'boss-impact-fx';
@@ -2808,7 +2806,7 @@
     topRow.appendChild(impactFx);
     vp.appendChild(topRow);
 
-    if (phaseId === 'boss-hammer') {
+    if (kind === 'hammer') {
       const arena = document.createElement('div');
       arena.className = 'boss-arena';
       arena.id = 'boss-arena';
@@ -2833,7 +2831,7 @@
       arena.appendChild(hammer);
       arena.appendChild(player);
       vp.appendChild(arena);
-    } else if (phaseId === 'boss-scythe') {
+    } else if (kind === 'scythe') {
       const scene = document.createElement('div');
       scene.className = 'boss-layer-scene';
 
@@ -2859,19 +2857,34 @@
       scene.appendChild(scythe);
       scene.appendChild(tag);
       vp.appendChild(scene);
-    } else if (phaseId === 'boss-laser') {
-      const emitter = document.createElement('div');
-      emitter.className = 'boss-emitter';
-      emitter.id = 'boss-emitter';
-      makeBossSelectable(emitter, 'emitter', 'レーザー放出口');
+    } else if (kind === 'laser') {
+      const scene = document.createElement('div');
+      scene.className = 'boss-laser-scene';
+      scene.id = 'boss-laser-scene';
+      makeBossSelectable(scene, 'arena', '自機・配置エリア');
 
-      const laser = Assets.createElement('laser', { extraClass: 'boss-laser-obj' });
-      laser.id = 'boss-laser';
-      makeBossSelectable(laser, 'laser', '追尾レーザー');
+      const cannon = document.createElement('div');
+      cannon.className = 'boss-laser-cannon';
+      cannon.id = 'boss-laser-cannon';
+      makeBossSelectable(cannon, 'laser', '破壊レーザー');
 
-      emitter.appendChild(laser);
-      vp.appendChild(emitter);
-    } else if (phaseId === 'boss-curse') {
+      const beam = document.createElement('div');
+      beam.className = 'boss-laser-beam';
+      beam.id = 'boss-laser-beam';
+      beam.textContent = '⚡ LASER ⚡';
+      cannon.appendChild(beam);
+
+      const player = Assets.createElement('player');
+      player.id = 'boss-laser-player';
+      player.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (!state.isRunning) selectBossObject('arena', false);
+      });
+
+      scene.appendChild(cannon);
+      scene.appendChild(player);
+      vp.appendChild(scene);
+    } else if (kind === 'curse') {
       const scene = document.createElement('div');
       scene.className = 'boss-curse-scene';
 
@@ -2885,13 +2898,13 @@
       const curse = document.createElement('div');
       curse.className = 'boss-curse-film';
       curse.id = 'boss-curse';
-      curse.textContent = '呪いの膜';
+      curse.textContent = '呪いの透明膜';
       makeBossSelectable(curse, 'curse', '呪いの膜');
 
       scene.appendChild(guardBtn);
       scene.appendChild(curse);
       vp.appendChild(scene);
-    } else if (phaseId === 'boss-counter') {
+    } else if (kind === 'counter') {
       const scene = document.createElement('div');
       scene.className = 'boss-beam-scene';
 
@@ -2923,131 +2936,177 @@
   }
 
   function applyBossPreview(phase) {
-    const phaseId = phase.id;
+    const kind = phase.sceneKind;
+    const isBs = state.courseKey === 'bootstrap';
     const vals = bossState.values;
 
-    if (phaseId === 'boss-hammer') {
+    if (kind === 'hammer') {
       const arena = $('boss-arena');
-      const arenaPlayer = $('boss-player');
+      const hammer = $('boss-hammer');
       if (arena) {
         arena.style.cssText = '';
         arena.style.display = 'flex';
         arena.style.justifyContent = 'center';
-        const decls = extractCssDeclarations(vals['arena:css'] || '');
-        if (decls) applySafeCssDeclarations(arena, decls);
-        if (arenaPlayer) {
-          const isFlexArena = global.getComputedStyle(arena).display === 'flex';
-          arenaPlayer.style.margin = isFlexArena ? '0' : '0 auto';
+        if (isBs) {
+          const aHtml = vals['arena:html'] || '';
+          const isFlex = hasClass(aHtml, 'd-flex') || hasClass(aHtml, 'd-inline-flex');
+          if (!isFlex) {
+            arena.style.display = 'block';
+          } else if (hasClass(aHtml, 'justify-content-end')) {
+            arena.style.justifyContent = 'flex-end';
+          } else if (hasClass(aHtml, 'justify-content-start')) {
+            arena.style.justifyContent = 'flex-start';
+          }
+        } else {
+          const decls = extractCssDeclarations(vals['arena:css'] || '');
+          if (decls) applySafeCssDeclarations(arena, decls);
         }
       }
-
-      const hammer = $('boss-hammer');
       if (hammer) {
-        const hCss = extractCssDeclarations(vals['hammer:css'] || '');
-        const isNone = /display\s*:\s*none/i.test(hCss);
-        renderImageHtmlState(hammer, vals['hammer:html'] || '', {
-          defaultKey: 'hammer',
-          cssDeclarations: hCss,
-          mapSrc: function (src) {
-            if (src.indexOf('pillow') >= 0) return 'pillow';
-            if (src.indexOf('feather') >= 0) return 'feather';
-            if (src.indexOf('rock') >= 0) return 'rock';
-            if (src.indexOf('hammer') >= 0) return 'hammer';
-            return 'brokenImg';
-          }
-        });
-        hammer.classList.toggle('is-css-hidden', isNone);
+        if (isBs) {
+          const hHtml = vals['hammer:html'] || '';
+          const hidden = hasClass(hHtml, 'd-none') || (hasClass(hHtml, 'collapse') && !hasClass(hHtml, 'show'));
+          hammer.classList.toggle('is-css-hidden', hidden);
+          hammer.style.opacity = !hidden && hasClass(hHtml, 'opacity-0') ? '0.1' : '1';
+        } else {
+          const hCss = extractCssDeclarations(vals['hammer:css'] || '');
+          const isNone = extractLastCssValue(hCss, 'display').toLowerCase() === 'none';
+          renderImageHtmlState(hammer, vals['hammer:html'] || '', {
+            defaultKey: 'hammer',
+            cssDeclarations: hCss,
+            mapSrc: function (src) {
+              if (src.indexOf('pillow') >= 0) return 'pillow';
+              if (src.indexOf('feather') >= 0) return 'feather';
+              if (src.indexOf('rock') >= 0) return 'rock';
+              if (src.indexOf('hammer') >= 0) return 'hammer';
+              return 'brokenImg';
+            }
+          });
+          hammer.classList.toggle('is-css-hidden', isNone);
+        }
       }
-    } else if (phaseId === 'boss-scythe') {
+    } else if (kind === 'scythe') {
       const player = $('boss-player-layer');
       const shield = $('boss-shield');
       const scythe = $('boss-scythe');
       const tag = $('boss-layer-tag');
 
-      const pCss = extractCssDeclarations(vals['player:css'] || '');
-      const sCss = extractCssDeclarations(vals['shield:css'] || '');
-      const pZM = pCss.match(/z-index\s*:\s*(-?\d+)/i);
-      const sZM = sCss.match(/z-index\s*:\s*(-?\d+)/i);
-      const playerZ = pZM ? parseInt(pZM[1], 10) : 10;
-      const shieldZ = sZM ? parseInt(sZM[1], 10) : 5;
-      const pStatic = /position\s*:\s*static/i.test(pCss);
-      const sStatic = /position\s*:\s*static/i.test(sCss);
-      const pOpMatch = pCss.match(/opacity\s*:\s*(-?[0-9.]+)/i);
-
-      if (player) {
-        player.style.position = pStatic ? 'static' : 'relative';
-        player.style.zIndex = pStatic ? 'auto' : String(playerZ);
-        if (pOpMatch) {
-          const parsedOp = parseFloat(pOpMatch[1]);
-          player.style.opacity = Number.isFinite(parsedOp) ? String(Math.max(0, Math.min(1, parsedOp))) : '';
-        } else {
-          player.style.opacity = '';
+      if (isBs) {
+        const pHtml = vals['player:html'] || '';
+        const sHtml = vals['shield:html'] || '';
+        const scHtml = vals['scythe:html'] || '';
+        const pStatic = hasClass(pHtml, 'position-static');
+        const sStatic = hasClass(sHtml, 'position-static');
+        const pRel = !pStatic && (hasClass(pHtml, 'position-relative') || hasClass(pHtml, 'position-absolute'));
+        const sRel = !sStatic && (hasClass(sHtml, 'position-relative') || hasClass(sHtml, 'position-absolute'));
+        const parseBsZ = function (html, fallback) {
+          if (hasClass(html, 'z-n1')) return -1;
+          if (hasClass(html, 'z-0')) return 0;
+          if (hasClass(html, 'z-1')) return 1;
+          if (hasClass(html, 'z-2')) return 2;
+          if (hasClass(html, 'z-3')) return 3;
+          return fallback;
+        };
+        const playerZ = parseBsZ(pHtml, 2);
+        const shieldZ = parseBsZ(sHtml, 1);
+        const behind = pRel && sRel && playerZ < shieldZ;
+        if (player) {
+          player.style.position = pRel ? 'relative' : 'static';
+          player.style.zIndex = pRel ? String(playerZ) : 'auto';
+          player.classList.toggle('is-behind-shield', behind);
         }
-        player.classList.toggle('is-behind-shield', !pStatic && !sStatic && playerZ < shieldZ);
-      }
-      if (shield) {
-        shield.style.position = sStatic ? 'static' : 'absolute';
-        shield.style.zIndex = sStatic ? 'auto' : String(shieldZ);
-      }
-      const scCss = extractCssDeclarations(vals['scythe:css'] || '');
-      const scZM = scCss.match(/z-index\s*:\s*(-?\d+)/i);
-      const scStatic = /position\s*:\s*static/i.test(scCss);
-      const scytheZ = scZM ? parseInt(scZM[1], 10) : 7;
-      const scTagInfo = parseHtmlTag(vals['scythe:html'] || '');
-      const scIsRock = scTagInfo.tag === 'img' && /rock/i.test(scTagInfo.attrs.src || '');
-      if (scythe) {
-        const isNone = /display\s*:\s*none/i.test(scCss);
-        renderImageHtmlState(scythe, vals['scythe:html'] || '', {
-          defaultKey: 'scythe',
-          cssDeclarations: scCss,
-          mapSrc: function (src) {
-            if (src.indexOf('flower') >= 0) return 'flower';
-            if (src.indexOf('paper') >= 0) return 'paper';
-            if (src.indexOf('rock') >= 0) return 'rock';
-            if (src.indexOf('scythe') >= 0) return 'scythe';
-            return 'brokenImg';
-          }
-        });
-        scythe.dataset.isRock = scIsRock ? '1' : '';
-        scythe.classList.toggle('is-css-hidden', isNone);
-      }
-      if (tag) {
-        const scBehind = !!scZM && !sStatic && !scStatic && scytheZ < shieldZ;
+        if (shield) {
+          shield.style.zIndex = sRel ? String(shieldZ) : 'auto';
+        }
+        if (scythe) {
+          const hidden = hasClass(scHtml, 'd-none') || (hasClass(scHtml, 'collapse') && !hasClass(scHtml, 'show'));
+          scythe.classList.toggle('is-css-hidden', hidden);
+          scythe.style.opacity = !hidden && hasClass(scHtml, 'opacity-0') ? '0.1' : '1';
+        }
+        if (tag) {
+          tag.textContent = !pRel || !sRel ? 'position-static では無効' : behind ? '自機：盾の後ろ' : '自機：盾の前';
+        }
+      } else {
+        const pCss = extractCssDeclarations(vals['player:css'] || '');
+        const sCss = extractCssDeclarations(vals['shield:css'] || '');
+        const pZRaw = parseInt(extractLastCssValue(pCss, 'z-index'), 10);
+        const sZRaw = parseInt(extractLastCssValue(sCss, 'z-index'), 10);
+        const playerZ = Number.isFinite(pZRaw) ? pZRaw : 10;
+        const shieldZ = Number.isFinite(sZRaw) ? sZRaw : 5;
+        const pStatic = extractLastCssValue(pCss, 'position').toLowerCase() === 'static';
+        const sStatic = extractLastCssValue(sCss, 'position').toLowerCase() === 'static';
         const behind = !pStatic && !sStatic && playerZ < shieldZ;
-        if (sStatic || pStatic || scStatic) {
-          tag.textContent = 'position: static では重なり順が無効';
-        } else if (scBehind) {
-          tag.textContent = (scIsRock ? '大岩' : '大鎌') + '：盾の後ろ（別レイヤー）';
-        } else {
-          tag.textContent = behind ? '自機：盾の後ろ' : '自機：盾の前';
+        if (player) {
+          player.style.position = pStatic ? 'static' : 'relative';
+          player.style.zIndex = pStatic ? 'auto' : String(playerZ);
+          player.classList.toggle('is-behind-shield', behind);
+        }
+        if (shield) {
+          shield.style.position = sStatic ? 'static' : 'absolute';
+          shield.style.zIndex = sStatic ? 'auto' : String(shieldZ);
+        }
+        const scCss = extractCssDeclarations(vals['scythe:css'] || '');
+        if (scythe) {
+          const isNone = extractLastCssValue(scCss, 'display').toLowerCase() === 'none';
+          renderImageHtmlState(scythe, vals['scythe:html'] || '', {
+            defaultKey: 'scythe',
+            cssDeclarations: scCss,
+            mapSrc: function (src) {
+              if (src.indexOf('flower') >= 0) return 'flower';
+              if (src.indexOf('paper') >= 0) return 'paper';
+              if (src.indexOf('rock') >= 0) return 'rock';
+              if (src.indexOf('scythe') >= 0) return 'scythe';
+              return 'brokenImg';
+            }
+          });
+          scythe.classList.toggle('is-css-hidden', isNone);
+        }
+        if (tag) {
+          tag.textContent = pStatic || sStatic ? 'position: static では無効' : behind ? '自機：盾の後ろ' : '自機：盾の前';
         }
       }
-    } else if (phaseId === 'boss-laser') {
-      const emitter = $('boss-emitter');
-      const laser = $('boss-laser');
-      if (emitter) {
-        emitter.style.cssText = '';
-        applySafeCssDeclarations(emitter, extractCssDeclarations(vals['emitter:css'] || ''));
+    } else if (kind === 'laser') {
+      const scene = $('boss-laser-scene');
+      const cannon = $('boss-laser-cannon');
+      const beam = $('boss-laser-beam');
+      if (isBs) {
+        const aHtml = vals['arena:html'] || '';
+        const lHtml = stripHtmlComments(vals['laser:html'] || '');
+        const isFlex = hasClass(aHtml, 'd-flex') || hasClass(aHtml, 'd-inline-flex');
+        if (scene) {
+          scene.style.alignItems =
+            isFlex && hasClass(aHtml, 'align-items-end')
+              ? 'flex-end'
+              : isFlex && hasClass(aHtml, 'align-items-center')
+                ? 'center'
+                : 'flex-start';
+        }
+        if (cannon) cannon.classList.toggle('is-clipped', /\boverflow-(?:hidden|clip)\b/i.test(lHtml));
+        if (beam) {
+          beam.classList.toggle('is-css-hidden', /\bd-none\b/i.test(lHtml));
+          beam.style.opacity = /\bopacity-0\b/i.test(lHtml) ? '0.1' : '1';
+        }
+      } else {
+        const aCss = extractCssDeclarations(vals['arena:css'] || '');
+        const rawL = vals['laser:css'] || '';
+        const cCss = extractCssForSelector(rawL, '.cannon') || extractCssDeclarations(rawL);
+        const bCss = extractCssForSelector(rawL, '.laser') || extractCssDeclarations(rawL);
+        if (scene) {
+          const isFlex = /^(?:inline-)?flex$/i.test(extractLastCssValue(aCss, 'display'));
+          const ai = extractLastCssValue(aCss, 'align-items').toLowerCase();
+          const safeAi = /^(flex-start|flex-end|center|start|end|stretch|baseline)$/.test(ai) ? ai : 'flex-start';
+          scene.style.alignItems = isFlex ? safeAi : 'flex-start';
+        }
+        const ov = extractLastCssValue(cCss, 'overflow').toLowerCase();
+        if (cannon) cannon.classList.toggle('is-clipped', ov === 'hidden' || ov === 'clip');
+        if (beam) {
+          const isNone = extractLastCssValue(bCss, 'display').toLowerCase() === 'none';
+          const op = parseFloat(extractLastCssValue(bCss, 'opacity'));
+          beam.classList.toggle('is-css-hidden', isNone);
+          beam.style.opacity = Number.isFinite(op) && op <= 0.1 ? '0.1' : '1';
+        }
       }
-      if (laser) {
-        const lsCss = extractCssDeclarations(vals['laser:css'] || '');
-        const isNone = extractLastCssValue(lsCss, 'display').toLowerCase() === 'none';
-        renderImageHtmlState(laser, vals['laser:html'] || '', {
-          defaultKey: 'laser',
-          cssDeclarations: lsCss,
-          mapSrc: function (src) {
-            if (src.indexOf('mirror') >= 0) return 'mirror';
-            if (src.indexOf('rock') >= 0) return 'rock';
-            if (src.indexOf('laser') >= 0) return 'laser';
-            return 'brokenImg';
-          }
-        });
-        const lsTagInfo = parseHtmlTag(vals['laser:html'] || '');
-        const lsIsMirror = lsTagInfo.tag === 'img' && /mirror/i.test(lsTagInfo.attrs.src || '');
-        laser.classList.toggle('is-css-hidden', isNone);
-        laser.classList.toggle('is-mirror', lsIsMirror);
-      }
-    } else if (phaseId === 'boss-curse') {
+    } else if (kind === 'curse') {
       const curse = $('boss-curse');
       const guardBtn = $('boss-guard-btn');
       const cCss = extractCssDeclarations(vals['curse:css'] || '');
@@ -3062,48 +3121,46 @@
         guardBtn.style.cssText = '';
         applySafeCssDeclarations(guardBtn, gCss);
       }
-    } else if (phaseId === 'boss-counter') {
+    } else if (kind === 'counter') {
       const btn = $('boss-turret-btn');
       if (btn) {
         const btnHtml = String(vals['turretBtn:html'] || '');
         const btnTag = parseHtmlTag(btnHtml);
-        if (btnTag.tag !== 'button') {
-          btn.classList.add('is-not-button');
-          btn.style.background = '';
-          btn.style.borderColor = '';
-          btn.style.opacity = '';
-          btn.textContent = '<' + (btnTag.tag || '?') + '>反撃ビーム</' + (btnTag.tag || '?') + '>（押せない）';
-        } else {
-          btn.classList.remove('is-not-button');
-          const btnAttrs = btnTag.attrs || {};
-          const unlocked =
-            !Object.prototype.hasOwnProperty.call(btnAttrs, 'disabled') &&
-            !Object.prototype.hasOwnProperty.call(btnAttrs, 'enabled') &&
-            !Object.prototype.hasOwnProperty.call(btnAttrs, 'readonly');
-          btn.style.background = unlocked ? '#2563eb' : '#475569';
-          btn.style.borderColor = unlocked ? '#60a5fa' : '#64748b';
-          btn.style.opacity = unlocked ? '1' : '0.75';
-          btn.textContent = unlocked ? '反撃ビーム（READY!）' : '反撃ビーム（LOCKED）';
-        }
+        const attrs = btnTag.attrs || {};
+        const unlocked =
+          btnTag.tag === 'button' &&
+          !Object.prototype.hasOwnProperty.call(attrs, 'disabled') &&
+          !Object.prototype.hasOwnProperty.call(attrs, 'enabled') &&
+          !Object.prototype.hasOwnProperty.call(attrs, 'readonly') &&
+          (!isBs || (hasClass(btnHtml, 'btn') && !hasClass(btnHtml, 'disabled')));
+        btn.style.background = unlocked ? '#2563eb' : '#475569';
+        btn.style.borderColor = unlocked ? '#60a5fa' : '#64748b';
+        btn.style.opacity = unlocked ? '1' : '0.75';
+        btn.textContent = unlocked ? '反撃ビーム（READY!）' : '反撃ビーム（LOCKED）';
       }
 
       const boss = $('boss-entity');
       if (boss) {
-        const bCss = extractCssDeclarations(vals['boss:css'] || '');
-        const isNone = /display\s*:\s*none/i.test(bCss);
-        renderImageHtmlState(boss, vals['boss:html'] || '', {
-          defaultKey: 'boss',
-          cssDeclarations: bCss,
-          mapSrc: function (src) {
-            if (src.indexOf('slime') >= 0) return 'slime';
-            if (src.indexOf('chick') >= 0) return 'chick';
-            if (src.indexOf('rock') >= 0) return 'rock';
-            if (src.indexOf('dragon') >= 0 || src.indexOf('boss') >= 0) return 'boss';
-            return 'brokenImg';
-          }
-        });
-        boss.classList.toggle('is-css-hidden', isNone);
-        boss.classList.remove('is-vanished');
+        if (isBs) {
+          const bHtml = vals['boss:html'] || '';
+          const hidden = hasClass(bHtml, 'd-none') || (hasClass(bHtml, 'collapse') && !hasClass(bHtml, 'show'));
+          boss.classList.toggle('is-css-hidden', hidden);
+          boss.style.opacity = !hidden && hasClass(bHtml, 'opacity-0') ? '0.1' : '1';
+        } else {
+          const bCss = extractCssDeclarations(vals['boss:css'] || '');
+          const isNone = extractLastCssValue(bCss, 'display').toLowerCase() === 'none';
+          renderImageHtmlState(boss, vals['boss:html'] || '', {
+            defaultKey: 'boss',
+            cssDeclarations: bCss,
+            mapSrc: function (src) {
+              if (src.indexOf('slime') >= 0) return 'slime';
+              if (src.indexOf('chick') >= 0) return 'chick';
+              if (src.indexOf('dragon') >= 0 || src.indexOf('boss') >= 0) return 'boss';
+              return 'brokenImg';
+            }
+          });
+          boss.classList.toggle('is-css-hidden', isNone);
+        }
       }
     }
   }
@@ -3120,36 +3177,38 @@
       const now = Date.now();
       const dtSec = Math.min(0.5, Math.max(0, (now - state.bossLastTickMs) / 1000));
       state.bossLastTickMs = now;
-
-      if (state.currentScreen !== 'screen-boss' || state.isRunning || $('chk-no-timer').checked) {
+      const chkNoTimer = $('chk-no-timer');
+      if (state.currentScreen !== 'screen-boss' || state.isRunning || (chkNoTimer && chkNoTimer.checked)) {
         return;
       }
-
       state.bossTimeLeft = Math.max(0, state.bossTimeLeft - dtSec);
       renderBossTimer();
-
       if (state.bossTimeLeft <= 0) {
         stopBossTimer();
-        // 時間切れ時にも現在のコード状態で攻撃＆判定を実行する
         runBossPhase(true);
       }
     }, 100);
   }
 
   function renderBossTimer() {
-    const noTimer = $('chk-no-timer').checked;
-    $('boss-timer-text').textContent = noTimer ? '停止中' : state.bossTimeLeft.toFixed(1) + 's';
+    const chk = $('chk-no-timer');
+    const txt = $('boss-timer-text');
+    const bar = $('boss-timer-bar');
+    const noTimer = !!(chk && chk.checked);
+    if (txt) txt.textContent = noTimer ? '停止中' : state.bossTimeLeft.toFixed(1) + 's';
     const pct = noTimer ? 100 : Math.max(0, (state.bossTimeLeft / Math.max(1, state.bossTimerMax)) * 100);
-    $('boss-timer-bar').style.width = pct + '%';
+    if (bar) bar.style.width = pct + '%';
   }
 
   function runBossPhase(isTimeout) {
     if (state.isRunning) return;
     stopBossTimer();
     state.isRunning = true;
+
+    const phase = state.bossPhases[state.bossPhaseIndex];
+    if (phase) renderBossInspector(phase);
     if (bossInspector) bossInspector.setRunDisabled(true);
 
-    const phase = BOSS_PHASES[state.bossPhaseIndex];
     const fb = $('boss-feedback');
     const bossEl = $('boss-entity');
     const impactFx = $('boss-impact-fx');
@@ -3159,49 +3218,28 @@
       result.msg = '時間切れ！' + result.msg;
     }
 
-    if (
-      phase.id === 'boss-hammer' &&
-      result.method !== 'not-img' &&
-      result.method !== 'vanish' &&
-      result.method !== 'shrink'
-    ) {
+    if (phase.sceneKind === 'hammer' && result.method !== 'vanish' && result.method !== 'collapse') {
       const hammer = $('boss-hammer');
       if (hammer) hammer.classList.add(result.ok && result.method === 'swap' ? 'is-soft-hit' : 'is-striking');
-    } else if (
-      phase.id === 'boss-scythe' &&
-      result.method !== 'not-img' &&
-      result.method !== 'vanish' &&
-      result.method !== 'shrink'
-    ) {
+    } else if (phase.sceneKind === 'scythe' && result.method !== 'vanish' && result.method !== 'collapse') {
       const scythe = $('boss-scythe');
-      if (scythe) {
-        if (result.ok && result.method === 'swap') {
-          scythe.classList.add('is-soft-hit');
-        } else {
-          scythe.classList.add('is-sweeping');
-          if (result.hitKind === 'rock') scythe.classList.add('is-rolling');
-        }
-      }
-    } else if (phase.id === 'boss-laser') {
-      const laser = $('boss-laser');
-      if (laser && result.method !== 'vanish' && result.method !== 'shrink') {
-        laser.classList.add(result.ok && result.method === 'swap' ? 'is-reflecting' : 'is-firing');
-      }
-    } else if (phase.id === 'boss-curse') {
+      if (scythe) scythe.classList.add(result.ok && result.method === 'swap' ? 'is-soft-hit' : 'is-sweeping');
+    } else if (phase.sceneKind === 'laser' && result.method !== 'vanish' && result.method !== 'overflow') {
+      const beam = $('boss-laser-beam');
+      if (beam) beam.classList.add('is-firing');
+    } else if (phase.sceneKind === 'curse' && result.ok) {
       const curse = $('boss-curse');
       const guardBtn = $('boss-guard-btn');
-      if (result.ok) {
-        if (curse && result.method !== 'vanish') curse.classList.add('is-passed');
-        if (guardBtn) guardBtn.classList.add('is-activated');
-      }
-    } else if (phase.id === 'boss-counter' && result.ok && result.method === 'beam') {
+      if (curse && result.method !== 'curse-vanish') curse.classList.add('is-passed');
+      if (guardBtn) guardBtn.classList.add('is-activated');
+    } else if (phase.sceneKind === 'counter' && result.ok && result.method === 'beam') {
       const beam = $('boss-beam-shot');
       const turret = $('boss-turret');
       if (beam && turret && bossEl) {
         const tRect = turret.getBoundingClientRect();
         const bRect = bossEl.getBoundingClientRect();
-        const dx = (bRect.left + bRect.width / 2) - (tRect.left + tRect.width / 2);
-        const dy = (bRect.top + bRect.height / 2) - (tRect.top + tRect.height / 2);
+        const dx = bRect.left + bRect.width / 2 - (tRect.left + tRect.width / 2);
+        const dy = bRect.top + bRect.height / 2 - (tRect.top + tRect.height / 2);
         const len = Math.max(80, Math.round(Math.hypot(dx, dy)));
         const angleDeg = (Math.atan2(dx, -dy) * 180) / Math.PI;
         beam.style.setProperty('--beam-len', len + 'px');
@@ -3218,29 +3256,21 @@
       if (result.ok) {
         state.bossHp -= 1;
         updateBossHpText();
-        const isBeamSuccess = phase.id === 'boss-counter' && result.method === 'beam';
-        const isHiddenBoss =
-          phase.id === 'boss-counter' &&
-          (result.method === 'shrink' || result.method === 'vanish' || result.method === 'not-img');
-        if (!isBeamSuccess) {
-          if (isHiddenBoss) {
-            const topRow = bossEl ? bossEl.parentElement : null;
-            if (topRow) topRow.classList.add('anim-shake');
-          } else if (bossEl) {
-            bossEl.classList.add('anim-hit', 'anim-shake');
-          }
+        const rec = recordStageSolution(phase.id, result.method);
+        if (bossEl && result.method !== 'vanish' && result.method !== 'collapse') {
+          bossEl.classList.add('anim-hit', 'anim-shake');
         }
         if (impactFx && !impactFx.classList.contains('is-beam-impact')) {
           impactFx.classList.add('is-counter-impact');
         }
-        const bonusTag = !bossState.usedAssist && state.difficulty !== 'easy' ? '（✨ ノーアシスト突破！）' : '';
         if (!bossState.usedAssist && state.difficulty !== 'easy') state.challengeClearedCount += 1;
-        setFeedback(fb, (isTimeout ? 'ギリギリ間に合った！ ' : '') + result.msg + bonusTag, 'success');
+        const achSuffix =
+          rec && rec.solution && rec.isNew ? ' 🏆 新解法「' + rec.solution.title + '」記録！' : '';
+        setFeedback(fb, (isTimeout ? 'ギリギリ間に合った！ ' : '') + result.msg + achSuffix, 'success');
 
         schedule(function () {
           state.bossPhaseIndex += 1;
-          if (state.bossHp <= 0 || state.bossPhaseIndex >= BOSS_PHASES.length) {
-            if (Score.ProgressRepository) Score.ProgressRepository.markCleared('final-boss');
+          if (state.bossHp <= 0 || state.bossPhaseIndex >= state.bossPhases.length) {
             state.floorsCleared += 1;
             finishGame(true);
           } else {
@@ -3251,11 +3281,13 @@
         state.hp -= 1;
         state.mistakeCount += 1;
         updateHud();
-        $('boss-viewport').classList.add('anim-shake');
+        const bossVp = $('boss-viewport');
+        if (bossVp) bossVp.classList.add('anim-shake');
         setFeedback(fb, result.msg, 'fail');
 
         schedule(function () {
-          $('boss-viewport').classList.remove('anim-shake');
+          const vpNow = $('boss-viewport');
+          if (vpNow) vpNow.classList.remove('anim-shake');
           if (state.hp <= 0) finishGame(false);
           else loadBossPhase();
         }, 1300);
@@ -3264,7 +3296,7 @@
   }
 
   // ------------------------------------------------------------------
-  // リザルト & ランキング
+  // リザルト & ランキング & アチーブメント画面
   // ------------------------------------------------------------------
   function finishGame(cleared) {
     clearScheduled();
@@ -3273,6 +3305,13 @@
     stopPuzzleLoop();
     state.isRunning = false;
 
+    let newlyUnlockedBootstrap = false;
+    if (cleared && Achievements && !state.isTutorialOnly) {
+      const clearRes = Achievements.markCourseCleared(state.courseKey);
+      newlyUnlockedBootstrap = !!(clearRes && clearRes.newlyUnlockedBootstrap);
+    }
+
+    const totalFloors = Math.max(1, state.course.length);
     const clearTimeSec = getElapsedSec();
     const scoreData = Score.calculateScore({
       cleared: cleared,
@@ -3282,11 +3321,12 @@
       challengeClearedCount: state.challengeClearedCount,
       mistakeCount: state.mistakeCount,
       floorsCleared: state.floorsCleared,
-      totalFloors: TOTAL_FLOORS
+      totalFloors: totalFloors
     });
 
     state.lastResult = {
       cleared: cleared,
+      course: state.courseKey,
       hpLeft: state.hp,
       clearTimeSec: clearTimeSec,
       score: scoreData.total,
@@ -3294,42 +3334,100 @@
     };
     state.scoreSaved = false;
 
-    $('result-kicker').textContent = cleared ? (state.isPracticeJump ? 'STAGE CLEAR!' : 'ALL CLEAR!') : 'GAME OVER';
-    $('result-title').textContent = cleared
-      ? (state.isPracticeJump
-        ? 'クリアおめでとう！（途中開始・ランキング対象外）'
-        : '全' + COURSE.length + '階層クリアおめでとう！')
-      : 'また挑戦してリベンジしよう！';
+    const isTutorialRun = state.isTutorialOnly;
+    const courseName = isTutorialRun ? 'チュートリアル' : COURSE_LABELS[state.courseKey] || '1周目 HTML/CSS';
+    const kickerEl = $('result-kicker');
+    if (kickerEl) kickerEl.textContent = cleared ? 'ALL CLEAR!' : isTutorialRun ? 'TUTORIAL RETRY' : 'GAME OVER';
+    const titleEl = $('result-title');
+    if (titleEl) {
+      titleEl.textContent = cleared
+        ? courseName + ' 全' + totalFloors + '階層クリアおめでとう！'
+        : isTutorialRun
+          ? 'チュートリアル：もう一度挑戦してみよう！'
+          : courseName + '：また挑戦してリベンジしよう！';
+    }
+
+    const unlockBanner = $('result-unlock-banner');
+    if (unlockBanner) {
+      unlockBanner.classList.toggle('hidden', !newlyUnlockedBootstrap);
+    }
 
     const rankEl = $('result-rank');
-    rankEl.textContent = scoreData.rank;
-    rankEl.className = 'result-rank rank-' + scoreData.rank.toLowerCase();
+    if (rankEl) {
+      rankEl.textContent = scoreData.rank;
+      rankEl.className = 'result-rank rank-' + scoreData.rank.toLowerCase();
+    }
 
-    $('result-score').textContent = String(scoreData.total);
-    $('result-breakdown').textContent =
-      '基本 ' + scoreData.breakdown.base +
-      ' ＋ HP ' + scoreData.breakdown.hp +
-      ' ＋ タイム ' + scoreData.breakdown.time +
-      ' ＋ ボーナス ' + scoreData.breakdown.bonus +
-      '（難易度 ' + DIFF_LABELS[state.difficulty] + '・残りHP ' + state.hp + '/' + MAX_HP + '・タイム ' + Score.formatTime(clearTimeSec) + '）';
+    const scoreEl = $('result-score');
+    if (scoreEl) scoreEl.textContent = String(scoreData.total);
+    const breakdownEl = $('result-breakdown');
+    if (breakdownEl) {
+      breakdownEl.textContent =
+        '基本 ' + scoreData.breakdown.base +
+        ' ＋ HP ' + scoreData.breakdown.hp +
+        ' ＋ タイム ' + scoreData.breakdown.time +
+        ' ＋ ボーナス ' + scoreData.breakdown.bonus +
+        '（' + courseName + ' / ' + DIFF_LABELS[state.difficulty] + '・残りHP ' + state.hp + '/' + MAX_HP + '・タイム ' + Score.formatTime(clearTimeSec) + '）';
+    }
 
+    renderRunDiscoveries();
+
+    const rankForm = $('ranking-form');
+    if (rankForm) rankForm.classList.toggle('hidden', isTutorialRun);
     const saveMsg = $('ranking-save-msg');
-    if (state.isPracticeJump) {
-      saveMsg.textContent = '※ 途中ステージからの開始のため、ランキング登録は対象外です（1F から挑戦すると登録できます）。';
-      saveMsg.className = 'save-msg';
-      $('btn-save-score').disabled = true;
-    } else {
+    if (saveMsg) {
       saveMsg.textContent = '';
       saveMsg.className = 'save-msg';
-      $('btn-save-score').disabled = false;
     }
-    $('input-nickname').value = '';
+    const saveBtn = $('btn-save-score');
+    if (saveBtn) saveBtn.disabled = isTutorialRun;
+    const nickInput = $('input-nickname');
+    if (nickInput) nickInput.value = '';
 
-    renderRankingList($('ranking-list'));
+    const rankList = $('ranking-list');
+    if (rankList) renderRankingList(rankList);
     showScreen('screen-result');
   }
 
+  function renderRunDiscoveries() {
+    const wrap = $('result-solutions-wrap');
+    const listEl = $('result-solutions-list');
+    if (!wrap || !listEl) return;
+    listEl.innerHTML = '';
+
+    if (!state.runDiscoveries.length) {
+      wrap.classList.add('hidden');
+      return;
+    }
+
+    wrap.classList.remove('hidden');
+    state.runDiscoveries.forEach(function (d) {
+      const li = document.createElement('li');
+      li.className = 'result-sol-item';
+
+      const stageSpan = document.createElement('span');
+      stageSpan.className = 'result-sol-stage';
+      stageSpan.textContent = d.stageTitle;
+
+      const rightSpan = document.createElement('span');
+      rightSpan.className = 'result-sol-name';
+      rightSpan.textContent = d.solutionTitle;
+
+      if (d.isNew) {
+        const badge = document.createElement('span');
+        badge.className = 'result-sol-new';
+        badge.textContent = 'NEW!';
+        rightSpan.appendChild(badge);
+      }
+
+      li.appendChild(stageSpan);
+      li.appendChild(rightSpan);
+      listEl.appendChild(li);
+    });
+  }
+
   async function renderRankingList(targetEl) {
+    if (!targetEl) return;
     const list = await Score.ScoreRepository.getTopScores();
     targetEl.innerHTML = '';
 
@@ -3351,15 +3449,23 @@
 
       const name = document.createElement('span');
       name.className = 'ranking-name';
-      name.textContent = item.nickname;
+      const nameText = document.createElement('span');
+      nameText.className = 'ranking-name-text';
+      nameText.textContent = item.nickname;
+      const courseTag = document.createElement('span');
+      courseTag.className = 'ranking-course-tag' + (item.course === 'bootstrap' ? ' is-bootstrap' : '');
+      courseTag.textContent = item.course === 'bootstrap' ? 'BS5' : 'HTML/CSS';
+      name.appendChild(nameText);
+      name.appendChild(courseTag);
 
       const score = document.createElement('span');
       score.className = 'ranking-score';
       score.textContent = item.score + '点';
 
-      const safeRankKey = ['s', 'a', 'b', 'c'].indexOf(String(item.rank || '').toLowerCase()) >= 0
-        ? String(item.rank).toLowerCase()
-        : 'c';
+      const safeRankKey =
+        ['s', 'a', 'b', 'c'].indexOf(String(item.rank || '').toLowerCase()) >= 0
+          ? String(item.rank).toLowerCase()
+          : 'c';
       const badge = document.createElement('span');
       badge.className = 'ranking-badge rank-' + safeRankKey;
       badge.textContent = safeRankKey.toUpperCase();
@@ -3374,6 +3480,133 @@
       li.appendChild(badge);
       li.appendChild(time);
       targetEl.appendChild(li);
+    });
+  }
+
+  function renderAchievementsScreen(filterCourse) {
+    if (!Achievements) return;
+    state.achFilter = filterCourse || 'all';
+
+    document.querySelectorAll('.ach-filter-btn').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.dataset.filter === state.achFilter);
+    });
+
+    const stats = Achievements.getStats(state.achFilter);
+    const prog = stats.progress;
+
+    const countEl = $('ach-summary-count');
+    if (countEl) {
+      countEl.textContent =
+        '発見済み解法：' +
+        stats.foundSolutions +
+        ' / ' +
+        stats.totalSolutions +
+        '（' +
+        stats.percent +
+        '%・完全制覇 ' +
+        stats.completedStages +
+        '/' +
+        stats.totalStages +
+        '）';
+    }
+    const clearsEl = $('ach-summary-clears');
+    if (clearsEl) {
+      clearsEl.textContent =
+        '1周目クリア ' +
+        (prog.clearCounts.htmlcss || 0) +
+        '回 / 2周目クリア ' +
+        (prog.clearCounts.bootstrap || 0) +
+        '回';
+    }
+    const barEl = $('ach-progress-bar');
+    if (barEl) barEl.style.width = stats.percent + '%';
+
+    const listEl = $('ach-stage-list');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    const catalog = Achievements.getCatalog();
+    catalog.forEach(function (stage) {
+      if (state.achFilter !== 'all' && stage.course !== state.achFilter) return;
+
+      const foundIds = Array.isArray(prog.discovered[stage.id]) ? prog.discovered[stage.id] : [];
+      const isComplete = stage.solutions.length > 0 && foundIds.length >= stage.solutions.length;
+
+      const card = document.createElement('div');
+      card.className = 'ach-stage-card' + (isComplete ? ' is-complete' : '');
+
+      const head = document.createElement('div');
+      head.className = 'ach-stage-head';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'ach-stage-title-wrap';
+
+      const tag = document.createElement('span');
+      tag.className =
+        'ach-course-tag' +
+        (stage.course === 'tutorial'
+          ? ' is-tutorial'
+          : stage.isBoss
+            ? ' is-boss'
+            : stage.course === 'bootstrap'
+              ? ' is-bootstrap'
+              : '');
+      tag.textContent =
+        stage.course === 'tutorial'
+          ? 'チュートリアル'
+          : stage.category === 'boss-htmlcss'
+            ? '1周目ボス'
+            : stage.category === 'boss-bootstrap'
+              ? '2周目ボス'
+              : stage.course === 'bootstrap'
+                ? '2周目 BS5'
+                : '1周目 HTML/CSS';
+
+      const title = document.createElement('span');
+      title.className = 'ach-stage-title';
+      title.textContent = stage.title;
+
+      titleWrap.appendChild(tag);
+      titleWrap.appendChild(title);
+
+      const ratio = document.createElement('span');
+      ratio.className = 'ach-stage-ratio';
+      ratio.textContent = (isComplete ? '★ ' : '') + foundIds.length + ' / ' + stage.solutions.length + ' 解法';
+
+      head.appendChild(titleWrap);
+      head.appendChild(ratio);
+      card.appendChild(head);
+
+      const grid = document.createElement('div');
+      grid.className = 'ach-sol-grid';
+
+      stage.solutions.forEach(function (sol, idx) {
+        const found = foundIds.indexOf(sol.id) >= 0;
+        const slot = document.createElement('div');
+        slot.className = 'ach-sol-slot' + (found ? ' is-found' : '');
+
+        const sHead = document.createElement('div');
+        sHead.className = 'ach-sol-head';
+        sHead.textContent = found ? '✓ 解法' + (idx + 1) + '：' + sol.title : '🔒 解法' + (idx + 1) + '：???';
+        slot.appendChild(sHead);
+
+        const sDesc = document.createElement('div');
+        sDesc.className = 'ach-sol-desc';
+        sDesc.textContent = found ? sol.desc : '別のアプローチでクリアすると解放';
+        slot.appendChild(sDesc);
+
+        if (found && sol.codeHint) {
+          const codeEl = document.createElement('code');
+          codeEl.className = 'ach-sol-code';
+          codeEl.textContent = sol.codeHint;
+          slot.appendChild(codeEl);
+        }
+
+        grid.appendChild(slot);
+      });
+
+      card.appendChild(grid);
+      listEl.appendChild(card);
     });
   }
 
@@ -3421,7 +3654,6 @@
     document.querySelectorAll('.dpad-btn').forEach(function (btn) {
       const dir = btn.dataset.dir;
       if (!dir) return;
-
       const press = function (e) {
         e.preventDefault();
         puzzle.keys[dir] = true;
@@ -3431,7 +3663,6 @@
         puzzle.keys[dir] = false;
         btn.classList.remove('is-pressed');
       };
-
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);
@@ -3443,9 +3674,31 @@
   // イベント配線（すべて on() / safeCall() 経由で null 安全化）
   // ------------------------------------------------------------------
   function bindEvents() {
-    // btn-force-reload は js/boot.js で配線済み（重複防止）
+    // コース選択
+    on('btn-course-htmlcss', 'click', function () {
+      state.courseKey = 'htmlcss';
+      refreshTitleUI();
+    });
 
-    // タイトル画面：難易度選択
+    on('btn-course-bootstrap', 'click', function () {
+      if (Achievements && !Achievements.isBootstrapUnlocked()) {
+        const noteEl = $('title-course-note');
+        if (noteEl) {
+          noteEl.textContent = '🔒 2周目（Bootstrap 5）は 1周目（HTML & CSS）をクリアすると解放されます！';
+        }
+        const btn = $('btn-course-bootstrap');
+        if (btn) {
+          btn.classList.remove('anim-shake');
+          void btn.offsetWidth;
+          btn.classList.add('anim-shake');
+        }
+        return;
+      }
+      state.courseKey = 'bootstrap';
+      refreshTitleUI();
+    });
+
+    // 難易度選択
     document.querySelectorAll('.diff-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const diff = btn.dataset.diff;
@@ -3458,16 +3711,23 @@
     });
 
     on('btn-start', 'click', function () {
-      safeCall('ゲーム開始', startNewGame);
+      safeCall('ゲーム開始', function () {
+        startNewGame({ tutorialOnly: false });
+      });
     });
-    on('btn-open-stage-select', 'click', function () {
-      safeCall('ステージ選択表示', openStageSelectScreen);
+
+    on('btn-play-tutorial', 'click', function () {
+      safeCall('チュートリアル開始', function () {
+        startNewGame({ tutorialOnly: true });
+      });
     });
-    on('btn-stage-select-back', 'click', returnToTitle);
+
     on('btn-home', 'click', returnToTitle);
     on('btn-result-home', 'click', returnToTitle);
     on('btn-retry', 'click', function () {
-      safeCall('ゲーム再開', startNewGame);
+      safeCall('ゲーム再開', function () {
+        startNewGame({ tutorialOnly: state.isTutorialOnly });
+      });
     });
 
     on('btn-open-ranking', 'click', function () {
@@ -3476,7 +3736,23 @@
     });
     on('btn-ranking-back', 'click', returnToTitle);
 
-    // パズル・ボス戦 共通インスペクタコンポーネント初期化（使い回し）
+    on('btn-open-achievements', 'click', function () {
+      renderAchievementsScreen('all');
+      showScreen('screen-achievements');
+    });
+    on('btn-result-achievements', 'click', function () {
+      renderAchievementsScreen('all');
+      showScreen('screen-achievements');
+    });
+    on('btn-ach-back', 'click', returnToTitle);
+
+    document.querySelectorAll('.ach-filter-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        renderAchievementsScreen(btn.dataset.filter || 'all');
+      });
+    });
+
+    // パズル・ボス共通インスペクタ初期化
     puzzleInspector = Inspector.create({
       mountEl: $('puzzle-inspector-mount'),
       ariaLabel: 'ステージ内オブジェクト一覧',
@@ -3485,6 +3761,7 @@
       runLabel: '反映（' + PUZZLE_FREE_APPLIES + '）',
       runBtnClass: 'btn btn-run btn-apply-puzzle',
       onSelectObject: function (id) {
+        if (state.isRunning) return;
         selectPuzzleObject(id, false);
       },
       onSelectTab: function (tabKey) {
@@ -3493,6 +3770,7 @@
         renderPuzzleInspector();
       },
       onChange: function () {
+        if (state.isRunning) return;
         if (state.difficulty === 'easy') {
           puzzle.appliedValues = Object.assign({}, puzzle.values);
           puzzle.hasPendingChanges = false;
@@ -3500,7 +3778,6 @@
         } else {
           puzzle.hasPendingChanges = hasPuzzlePendingDiff();
           updatePuzzleApplyBadge();
-          // DOM再生成を避け、ボタン状態のみ軽量更新（フォーカス・カーソル位置・IME・貼付演出を維持）
           puzzleInspector.updateRunState({
             runVisible: true,
             runLabel: puzzle.applyLeft > 0 ? '反映（' + puzzle.applyLeft + '）' : '反映（HP-1）',
@@ -3511,14 +3788,16 @@
         }
       },
       onPasted: function (val) {
-        if (state.difficulty === 'easy') {
-          setFeedback($('stage-feedback'), '「' + val + '」を貼り付けました', 'success');
-        } else {
-          setFeedback($('stage-feedback'), '「' + val + '」を貼り付けました（「反映」で適用）', 'info');
-        }
+        setFeedback(
+          $('stage-feedback'),
+          state.difficulty === 'easy'
+            ? '「' + val + '」を貼り付けました'
+            : '「' + val + '」を貼り付けました（「反映」で適用）',
+          state.difficulty === 'easy' ? 'success' : 'info'
+        );
       },
       onHint: function () {
-        if (!puzzle.floorData) return;
+        if (state.isRunning || !puzzle.floorData) return;
         const hints = puzzle.floorData.puzzle.hints || [];
         if (puzzle.hintsRevealed < hints.length) {
           puzzle.hintsRevealed += 1;
@@ -3545,24 +3824,26 @@
       runLabel: 'できた！（実行）',
       runBtnClass: 'btn btn-run btn-run-boss',
       onSelectObject: function (id) {
+        if (state.isRunning) return;
         selectBossObject(id, false);
       },
       onSelectTab: function (tabKey) {
-        const phase = BOSS_PHASES[state.bossPhaseIndex];
+        const phase = state.bossPhases[state.bossPhaseIndex];
         if (!phase || state.isRunning) return;
         bossState.selectedTabKey = tabKey;
         renderBossInspector(phase);
       },
       onChange: function () {
-        const phase = BOSS_PHASES[state.bossPhaseIndex];
+        if (state.isRunning) return;
+        const phase = state.bossPhases[state.bossPhaseIndex];
         if (phase) applyBossPreview(phase);
       },
       onPasted: function (val) {
         setFeedback($('boss-feedback'), '📋 「' + val + '」を貼り付けて反映しました！', 'success');
       },
       onHint: function () {
-        const phase = BOSS_PHASES[state.bossPhaseIndex];
-        if (!phase) return;
+        const phase = state.bossPhases[state.bossPhaseIndex];
+        if (!phase || state.isRunning) return;
         const hints = phase.hints || [];
         if (bossState.hintsRevealed < hints.length) {
           bossState.hintsRevealed += 1;
@@ -3577,16 +3858,14 @@
       }
     });
 
-    // ボス画面（時間停止トグル）
     on('chk-no-timer', 'change', function () {
       state.bossLastTickMs = Date.now();
       renderBossTimer();
     });
 
-    // ランキング登録
     on('ranking-form', 'submit', async function (e) {
       e.preventDefault();
-      if (!state.lastResult || state.scoreSaved || state.isPracticeJump) return;
+      if (!state.lastResult || state.scoreSaved) return;
 
       const msgEl = $('ranking-save-msg');
       const nicknameEl = $('input-nickname');
@@ -3597,6 +3876,7 @@
           nickname: nickname,
           score: state.lastResult.score,
           rank: state.lastResult.rank,
+          course: state.lastResult.course,
           hpLeft: state.lastResult.hpLeft,
           clearTimeSec: state.lastResult.clearTimeSec,
           cleared: state.lastResult.cleared
@@ -3618,12 +3898,13 @@
     });
 
     global.addEventListener('resize', function () {
-      if (state.currentScreen === 'screen-stage' && puzzle.floorData && puzzle.floorData.id === 'f2-font-size') {
+      if (state.currentScreen === 'screen-stage' && puzzle.floorData && puzzle.floorData.mechanic === 'bridge-valley') {
         syncPuzzleVisuals();
       }
     });
 
     bindMovementInputs();
+    refreshTitleUI();
   }
 
   let booted = false;

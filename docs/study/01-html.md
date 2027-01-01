@@ -29,11 +29,11 @@ HTML（HyperText Markup Language）は、**ページの構造と意味（何が�
 ### 2. 「1 HTML 複数画面」の SPA 風構成（`index.html` `<section>` 群）
 CodeQuest はページ遷移せず、**`hidden` クラスを付け替えるだけ**で画面を切り替えています。
 
-- `#screen-title`：タイトル＆難易度選択
-- `#screen-stage-select`：チャプター別ステージ選択＆クリア進捗表示（v0.21 追加）
-- `#screen-stage`：1F〜15F パズル画面
-- `#screen-boss`：16F 最終ボス戦画面（全 5 フェーズ）
-- `#screen-result`：クリア後のスコア・あだ名登録画面（途中開始時はランキング対象外）
+- `#screen-title`：タイトル＆コース・難易度選択
+- `#screen-stage`：1F〜9F パズル画面（初回 1F はチュートリアル固定、以後ランダム）
+- `#screen-boss`：10F 最終ボス戦画面（ランダム攻撃 2 種＋トドメ 1 戦）
+- `#screen-achievements`：最大 3 解法のアチーブメント画面（コース別フィルタ付き）
+- `#screen-result`：クリア後のスコア・あだ名登録・解法ログ画面
 - `#screen-ranking-only`：ランキング専用画面
 
 **メリット**：画面が切り替わっても JavaScript の変数（HP・経過時間・スコア）が消えません。

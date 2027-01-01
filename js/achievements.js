@@ -153,7 +153,8 @@
   function loadProgress() {
     try {
       const raw = global.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return createEmptyProgress();
+      // 巨大データによる自己DoS（パース・全件走査の負荷）を防ぐ
+      if (!raw || raw.length > 50000) return createEmptyProgress();
       return sanitizeProgress(JSON.parse(raw));
     } catch (e) {
       return createEmptyProgress();

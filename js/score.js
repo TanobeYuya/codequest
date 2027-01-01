@@ -9,15 +9,13 @@
   const CodeQuest = (global.CodeQuest = global.CodeQuest || {});
 
   const STORAGE_KEY = 'codequest_rankings_v1';
-  const PROGRESS_STORAGE_KEY = 'codequest_cleared_v1';
   const MAX_RANKINGS = 10;
-  const MAX_CLEARED_STAGES = 50;
 
   /**
    * 100点満点のスコアを計算する
    * - クリア基本点: 40点（ゲームオーバー時は到達階層に応じた部分点）
    * - 残りHPボーナス: 最大30点
-   * - クリアタイムボーナス: 最大20点（階層数×30秒以内満点・最低90秒、その3倍で0点）
+   * - クリアタイムボーナス: 最大20点（240秒以内満点、600秒で0点）
    * - ボーナス点: 最大10点（チャレンジ達成 +3/回・上限6、ノーミス +4 / ミス1〜2回 +2）
    */
   function calculateScore(params) {
@@ -28,7 +26,7 @@
     const challengeClearedCount = Math.max(0, params.challengeClearedCount || 0);
     const mistakeCount = Math.max(0, params.mistakeCount || 0);
     const floorsCleared = Math.max(0, params.floorsCleared || 0);
-    const totalFloors = Math.max(1, params.totalFloors || 4);
+    const totalFloors = Math.max(1, params.totalFloors || 10);
 
     const baseScore = cleared
       ? 40
@@ -39,15 +37,13 @@
 
     let timeScore = 0;
     if (cleared) {
-      // 階層数に応じてタイム満点基準をスケール（1階層あたり約30秒目安、最低90秒）
-      const fullTimeSec = Math.max(90, totalFloors * 30);
-      const zeroTimeSec = fullTimeSec * 3;
-      if (clearTimeSec <= fullTimeSec) {
+      // 全10階層想定：240秒以内満点、600秒で0点
+      if (clearTimeSec <= 240) {
         timeScore = 20;
-      } else if (clearTimeSec >= zeroTimeSec) {
+      } else if (clearTimeSec >= 600) {
         timeScore = 0;
       } else {
-        timeScore = Math.round(((zeroTimeSec - clearTimeSec) / (zeroTimeSec - fullTimeSec)) * 20);
+        timeScore = Math.round(((600 - clearTimeSec) / (600 - 240)) * 20);
       }
     }
 
@@ -87,6 +83,15 @@
    * ランキング保存リポジトリ（localStorage版）
    * ※ 将来 Firebase Firestore 版へ差し替える場合はここを置換する
    */
+  const ALLOWED_COURSES = ['htmlcss', 'bootstrap'];
+
+  function parseBoundedInt(raw, min, max, fallback) {
+    if (raw === null || raw === undefined || raw === '' || typeof raw === 'boolean') return fallback;
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(num)));
+  }
+
   const ScoreRepository = {
     async getTopScores() {
       try {
@@ -104,28 +109,18 @@
             return item && typeof item === 'object' && !Array.isArray(item);
           })
           .map(function (item) {
-            // 文字列型のみ許可し、1〜12文字の範囲へ切り詰める（空なら後段の filter で除外）
             const nickname = typeof item.nickname === 'string' ? item.nickname.trim().slice(0, 12) : '';
-            // スコアは有限数のみ受け付け、0〜100点に丸めてクランプする
-            const rawScore = Number(item.score);
-            const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
-            // 許可リスト外のランクはクラスインジェクション防止のためスコアから再計算する
+            const score = parseBoundedInt(item.score, 0, 100, 0);
             const rank = allowedRanks.indexOf(item.rank) >= 0 ? item.rank : getRank(score);
-            // null や '' は Number() で 0（最速）に化けるため、明示的に除外してから有限数検証する
-            const rawTime = Number(item.clearTimeSec);
-            const hasValidTime =
-              item.clearTimeSec !== null &&
-              item.clearTimeSec !== '' &&
-              item.clearTimeSec !== undefined &&
-              Number.isFinite(rawTime);
-            const clearTimeSec = hasValidTime ? Math.max(0, Math.min(99999, Math.round(rawTime))) : 9999;
-            const rawHp = Number(item.hpLeft);
-            const hpLeft = Number.isFinite(rawHp) ? Math.max(0, Math.min(10, Math.round(rawHp))) : 0;
+            const clearTimeSec = parseBoundedInt(item.clearTimeSec, 0, 99999, 9999);
+            const hpLeft = parseBoundedInt(item.hpLeft, 0, 10, 0);
+            const course = ALLOWED_COURSES.indexOf(item.course) >= 0 ? item.course : 'htmlcss';
             return {
               id: typeof item.id === 'string' ? item.id.slice(0, 64) : 'local-unknown',
               nickname: nickname,
               score: score,
               rank: rank,
+              course: course,
               hpLeft: hpLeft,
               clearTimeSec: clearTimeSec,
               cleared: !!item.cleared,
@@ -151,24 +146,21 @@
         throw new Error('あだ名は1〜12文字で入力してください。');
       }
 
-      const safeScore = Math.max(0, Math.min(100, Math.round(Number(entry.score) || 0)));
+      const safeScore = parseBoundedInt(entry.score, 0, 100, 0);
       const allowedRanks = ['S', 'A', 'B', 'C'];
       const safeRank = allowedRanks.indexOf(entry.rank) >= 0 ? entry.rank : getRank(safeScore);
+      const safeCourse = ALLOWED_COURSES.indexOf(entry.course) >= 0 ? entry.course : 'htmlcss';
+      const safeHp = parseBoundedInt(entry.hpLeft, 0, 10, 0);
+      const safeTime = parseBoundedInt(entry.clearTimeSec, 0, 99999, 9999);
 
-      const rawHp = Number(entry.hpLeft);
-      const rawTime = Number(entry.clearTimeSec);
-      const hasValidTime =
-        entry.clearTimeSec !== null &&
-        entry.clearTimeSec !== '' &&
-        entry.clearTimeSec !== undefined &&
-        Number.isFinite(rawTime);
       const record = {
         id: 'local-' + Date.now(),
         nickname: nickname,
         score: safeScore,
         rank: safeRank,
-        hpLeft: Number.isFinite(rawHp) ? Math.max(0, Math.min(10, Math.round(rawHp))) : 0,
-        clearTimeSec: hasValidTime ? Math.max(0, Math.min(99999, Math.round(rawTime))) : 9999,
+        course: safeCourse,
+        hpLeft: safeHp,
+        clearTimeSec: safeTime,
         cleared: !!entry.cleared,
         createdAt: new Date().toISOString()
       };
@@ -186,56 +178,10 @@
     }
   };
 
-  /**
-   * クリア済みステージ進捗リポジトリ（localStorage版）
-   * 読み戻し時は英数字・ハイフン・アンダースコアのみの安全なIDを最大50件まで許可する。
-   */
-  const ProgressRepository = {
-    getClearedIds() {
-      try {
-        const raw = global.localStorage.getItem(PROGRESS_STORAGE_KEY);
-        // 巨大データによる自己DoS（パース・全件走査の負荷）を防ぐ
-        if (!raw || raw.length > 10000) return [];
-        const list = JSON.parse(raw);
-        if (!Array.isArray(list)) return [];
-        const seen = Object.create(null);
-        const out = [];
-        const limit = Math.min(list.length, 200);
-        for (let i = 0; i < limit && out.length < MAX_CLEARED_STAGES; i++) {
-          const item = list[i];
-          if (typeof item !== 'string') continue;
-          if (!/^[a-z0-9_-]{1,40}$/i.test(item)) continue;
-          if (!seen[item]) {
-            seen[item] = true;
-            out.push(item);
-          }
-        }
-        return out;
-      } catch (e) {
-        return [];
-      }
-    },
-
-    markCleared(stageId) {
-      if (typeof stageId !== 'string' || !/^[a-z0-9_-]{1,40}$/i.test(stageId)) return this.getClearedIds();
-      try {
-        const current = this.getClearedIds();
-        if (current.indexOf(stageId) < 0 && current.length < MAX_CLEARED_STAGES) {
-          current.push(stageId);
-          global.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(current));
-        }
-        return current;
-      } catch (e) {
-        return [];
-      }
-    }
-  };
-
   CodeQuest.Score = {
     calculateScore: calculateScore,
     getRank: getRank,
     formatTime: formatTime,
-    ScoreRepository: ScoreRepository,
-    ProgressRepository: ProgressRepository
+    ScoreRepository: ScoreRepository
   };
 })(window);

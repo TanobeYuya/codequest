@@ -43,9 +43,9 @@ CodeQuest は **GitHub Pages 上で公開され、ユーザーが自由に HTML/
 
 ### 4. `localStorage`・入力値検証とプロトタイプ汚染対策
 - **`localStorage` は信頼できない入力**：利用者がブラウザの DevTools から自由に書き換えられるため、`js/score.js` の `getTopScores()` で型・長さ（1〜12）・数値範囲（スコア 0〜100、タイム 0〜99999）・許可ランク（`S/A/B/C`）を検証。
-- **進捗データ（`ProgressRepository`）の走査上限（v0.21）**：`codequest_cleared_v1` の読み戻し時に `raw.length > 10000` の早期リターンと `list` 最大 200 件の走査上限を設け、巨大データ保存時の自己 DoS を軽減。また保存 ID は `/^[a-z0-9_-]{1,40}$/i` の許可リスト・最大 50 件で制限。
-- **途中開始ランのランキング除外（v0.21）**：ステージ選択から途中階層へジャンプしたクリアは `state.isPracticeJump` でランキング対象外とし、スコア水増しを防止。
-- **13F 詳細度解決のサニタイザ統一（v0.21）**：`resolveSpecificityCss()` でも `UNSAFE_CSS_VALUE_RE` を拒否し、描画時は `applySafeCssDeclarations()` を必ず経由。12F ガラス膜透過時も子要素へ `pointer-events: none` を強制し、クリック乗っ取りの抜け穴を防止。
+- **`localStorage` のサイズ・走査上限（v0.22 統一）**：`js/score.js`（`raw.length > 20000` / 最大 100 件走査）および `js/achievements.js`（`raw.length > 50000`）で巨大データ保存時の自己 DoS を軽減。
+- **セミコロン抜け厳格判定（v0.22）**：`applySafeCssDeclarations()` / `extractLastCssValue()` / `resolveSpecificityCss()` のすべてで、改行や空白越しに次の `prop:` が混入した壊れた宣言を無効扱いとし、見た目と判定のズレを根絶。
+- **詳細度解決＆透過強制（v0.22）**：`resolveSpecificityCss()` で擬似クラス・属性セレクタ・結合子・`UNSAFE_CSS_VALUE_RE` を拒否し、描画時は `applySafeCssDeclarations()` を必ず経由。`hc-15-pointer-glass` の透過時も子要素へ `pointer-events: none` を強制。
 - **クラスインジェクション防止**：描画側（`js/main.js` `renderRankingList`）でもランクを再度許可リストチェックしてから `rank-s` 等のクラス名に連結。
 - **`Object.create(null)`**：`parseHtmlTag()` の `attrs` は通常 `{}` ではなくプロトタイプを持たないオブジェクトにして、`__proto__` / `constructor` との衝突を防止。
 - **文字数上限**：Hard モードの `<textarea>` に `maxLength = 2000` を設定し、極端な長文貼付によるタブ固まり（クライアント DoS）を軽減。
