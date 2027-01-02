@@ -91,8 +91,8 @@
     while (end > start && (line[end - 1] === '"' || line[end - 1] === "'" || line[end - 1] === ';')) end -= 1;
     line = line.slice(start, end).trim();
     if (line.length > 60) line = line.slice(0, 60);
-    // 構文破壊・テンプレート脱出・コメント注入を招くメタ文字を含む貼付値は拒否する
-    if (/[;{}<>"'\\]|\/\*|\*\/|<!--|-->/.test(line)) return '';
+    // 構文破壊・テンプレート脱出・コメント注入を招くメタ文字を含む貼付値は拒否する（HTMLコメント <!-- / --> / --!> も < と > で遮断）
+    if (/[;{}<>"'\\]|\/\*|\*\//.test(line)) return '';
     return line;
   }
 
