@@ -1,5 +1,5 @@
 /**
- * CodeQuest（仮） v0.26
+ * CodeQuest（仮） v0.27
  * --------------------------------------------------------------------
  * - シナリオ：ダイアゴナルラン 10F → 1F 脱出（Undertale 風ドット絵紙芝居＋Web Audio SE）
  * - 構成：層別ランダム 9パズル（基礎10F〜8F → 応用7F〜5F → 実務4F〜2F）＋1F 講師陣最終実技
@@ -423,6 +423,7 @@
     if (parsed.tag !== 'img') {
       el.dataset.htmlKind = 'non-img';
       el.dataset.asset = 'non-img';
+      el.classList.remove('has-sprite');
       el.classList.add('is-non-img-tag');
       el.classList.remove('is-broken-img');
       el.innerHTML = '';
@@ -449,7 +450,7 @@
         Assets.updateElement(el, key);
       } else {
         const def = Assets.DEFINITIONS[key];
-        if (def && !def.imgUrl) {
+        if (def && (!def.imgUrl || !el.classList.contains('has-sprite'))) {
           el.style.color = def.color;
           el.style.backgroundColor = def.bg;
           el.style.borderColor = def.border;
@@ -967,7 +968,13 @@
       return;
     }
     const badge = $('clear-badge');
-    if (badge) badge.textContent = safeInfo.badge || '🎉 突破！';
+    if (badge) badge.textContent = safeInfo.badge || '🎉 STAGE CLEAR';
+    const achBanner = $('clear-ach-banner');
+    if (achBanner) {
+      achBanner.textContent = safeInfo.achText || '';
+      achBanner.classList.toggle('hidden', !safeInfo.achText);
+      achBanner.classList.toggle('is-new', !!safeInfo.achIsNew);
+    }
     const title = $('clear-sol-title');
     if (title) title.textContent = safeInfo.solTitle || 'クリア！';
     const code = $('clear-sol-code');
@@ -1002,9 +1009,15 @@
       return;
     }
     const badge = $('boss-clear-badge');
-    if (badge) badge.textContent = safeInfo.badge || '🎉 クリア！';
+    if (badge) badge.textContent = safeInfo.badge || '🎉 STAGE CLEAR';
+    const achBanner = $('boss-clear-ach-banner');
+    if (achBanner) {
+      achBanner.textContent = safeInfo.achText || '';
+      achBanner.classList.toggle('hidden', !safeInfo.achText);
+      achBanner.classList.toggle('is-new', !!safeInfo.achIsNew);
+    }
     const title = $('boss-clear-title');
-    if (title) title.textContent = safeInfo.solTitle || '突破！';
+    if (title) title.textContent = safeInfo.solTitle || 'クリア！';
     const code = $('boss-clear-code');
     if (code) {
       code.textContent = safeInfo.codeHint || '';
@@ -1078,6 +1091,7 @@
         stageId: stageId,
         stageTitle: res.stageTitle,
         solutionTitle: res.solution.title,
+        achievementName: res.solution.achievement || res.solution.title,
         isNew: res.isNew
       });
     }
@@ -1152,7 +1166,7 @@
   }
 
   // ------------------------------------------------------------------
-  // パズル状態ヘルパー（反映回数制限・CSSチェック）
+  // パズル状態ヘルパー（実行回数制限・CSSチェック）
   // ------------------------------------------------------------------
   function isPuzzleObjDisplayNone(objId) {
     const css = extractCssDeclarations(puzzle.appliedValues[objId + ':css'] || '');
@@ -1185,10 +1199,10 @@
       el.className = 'puzzle-apply-chip hidden';
       el.textContent = '';
     } else if (puzzle.applyLeft <= 0) {
-      el.textContent = '反映 0（次HP-1）';
+      el.textContent = 'できた！ 0（次HP-1）';
       el.className = 'puzzle-apply-chip is-danger';
     } else {
-      el.textContent = '反映 ' + puzzle.applyLeft + '/' + PUZZLE_FREE_APPLIES;
+      el.textContent = 'できた！ ' + puzzle.applyLeft + '/' + PUZZLE_FREE_APPLIES;
       el.className = 'puzzle-apply-chip' + (puzzle.hasPendingChanges ? ' is-pending' : '');
     }
   }
@@ -1240,15 +1254,15 @@
       playSe('errorHit');
       setFeedback(
         $('stage-feedback'),
-        'HP -1（残りHP ' + state.hp + '）反映しました（残り ' + puzzle.applyLeft + '）',
+        'HP -1（残りHP ' + state.hp + '）コードを実行した！（残り ' + puzzle.applyLeft + '）',
         'fail'
       );
     } else if (puzzle.applyLeft === 0) {
       playSe('apply');
-      setFeedback($('stage-feedback'), '反映しました（次は HP-1 / 回数+2）', 'info');
+      setFeedback($('stage-feedback'), 'コードを実行した！（次は HP-1 / 回数+2）', 'info');
     } else {
       playSe('apply');
-      setFeedback($('stage-feedback'), '反映しました（残り ' + puzzle.applyLeft + '）', 'success');
+      setFeedback($('stage-feedback'), 'コードを実行した！（残り ' + puzzle.applyLeft + '）', 'success');
     }
   }
 
@@ -1738,7 +1752,7 @@
         ? '初期配置に戻しました。'
         : state.difficulty === 'easy'
           ? 'オブジェクトを選んで変更しよう（解法は最大3通り！）。'
-          : '編集して「反映」で適用（3回まで／解法は最大3通り！）',
+          : 'コードを書いて「できた！」で実行（3回まで／別ルートで実績も狙える！）',
       'info'
     );
 
@@ -2299,7 +2313,7 @@
       hintsRevealed: puzzle.hintsRevealed,
       isRunning: state.isRunning,
       runVisible: !isEasy,
-      runLabel: puzzle.applyLeft > 0 ? '反映（' + puzzle.applyLeft + '）' : '反映（HP-1）',
+      runLabel: puzzle.applyLeft > 0 ? 'できた！（' + puzzle.applyLeft + '）' : 'できた！（HP-1）',
       runHighlight: !isEasy && puzzle.hasPendingChanges,
       runDanger: !isEasy && puzzle.applyLeft <= 0,
       runDisabled: state.isRunning
@@ -3233,24 +3247,32 @@
             })) ||
           null;
         const badgeText = state.isTutorialOnly
-          ? '🔰 チュートリアル突破！'
-          : rec && rec.isNew
-            ? '🏆 ' + curFloorNum + 'F 突破（新解法！）'
-            : '🎉 ' + curFloorNum + 'F 突破！';
+          ? '🔰 STAGE CLEAR (TUTORIAL)'
+          : '🎉 STAGE CLEAR (' + curFloorNum + 'F)';
+        const achName = (solInfo && (solInfo.achievement || solInfo.title)) || '';
+        const achText =
+          rec && rec.isNew && achName
+            ? '🏆 「' + achName + '」を達成！'
+            : achName
+              ? '🏆 実績「' + achName + '」'
+              : '';
         const btnLabel = state.isTutorialOnly
           ? 'タイトルへ戻る ▶'
           : nextFloorNum === 1
             ? '1F 出口ロビーへ進む ▶'
             : nextFloorNum + 'F へ降りる ▶';
-        const shortFeedback = solInfo ? 'クリア！解法：' + solInfo.title : 'ゴール到達！';
+        const shortFeedback =
+          rec && rec.isNew && achName ? '🏆 「' + achName + '」を達成！' : 'STAGE CLEAR!';
         setFeedback($('stage-feedback'), shortFeedback, 'success');
         syncPuzzlePositions();
         showPuzzleClearOverlay(
           {
             badge: badgeText,
+            achText: achText,
+            achIsNew: !!(rec && rec.isNew),
             solTitle: solInfo ? solInfo.title : fd.title || 'ステージクリア！',
             codeHint: solInfo ? solInfo.codeHint || '' : '',
-            desc: solInfo ? solInfo.desc || '' : 'コードの書き換えで障害を突破しました！',
+            desc: solInfo ? solInfo.desc || '' : 'コードの書き換えで障害をクリアしました！',
             broadcast: comment,
             btnLabel: btnLabel
           },
@@ -3891,8 +3913,10 @@
           impactFx.classList.add('is-counter-impact');
         }
         if (!bossState.usedAssist && state.difficulty !== 'easy') state.challengeClearedCount += 1;
+        const achNameBoss =
+          (rec && rec.solution && (rec.solution.achievement || rec.solution.title)) || '';
         const achSuffix =
-          rec && rec.solution && rec.isNew ? ' 🏆 新解法「' + rec.solution.title + '」記録！' : '';
+          rec && rec.isNew && achNameBoss ? ' 🏆 「' + achNameBoss + '」を達成！' : '';
         setFeedback(fb, (isTimeout ? 'ギリギリ間に合った！ ' : '') + result.msg + achSuffix, 'success');
 
         const solInfo =
@@ -3902,13 +3926,27 @@
               return s && s.id === result.method;
             })) ||
           null;
+        const solAchName = (solInfo && (solInfo.achievement || solInfo.title)) || achNameBoss;
+        const bossAchText =
+          rec && rec.isNew && solAchName
+            ? '🏆 「' + solAchName + '」を達成！'
+            : solAchName
+              ? '🏆 実績「' + solAchName + '」'
+              : '';
         const isFinalPhase = state.bossHp <= 0 || state.bossPhaseIndex + 1 >= state.bossPhases.length;
 
         schedule(function () {
           showBossClearOverlay(
             {
-              badge: rec && rec.isNew ? '🏆 実技突破（新解法！）' : '🎉 実技チェック突破！',
-              solTitle: solInfo ? solInfo.title : phase.name || '突破！',
+              badge:
+                '🎉 STAGE CLEAR (1F ' +
+                (state.bossPhaseIndex + 1) +
+                '/' +
+                state.bossPhases.length +
+                ')',
+              achText: bossAchText,
+              achIsNew: !!(rec && rec.isNew),
+              solTitle: solInfo ? solInfo.title : phase.name || 'クリア！',
               codeHint: solInfo ? solInfo.codeHint || '' : '',
               desc: solInfo ? solInfo.desc || result.msg : result.msg,
               btnLabel: isFinalPhase ? '脱出リザルトを見る ▶' : 'タップ / クリックして次のお題へ ▶'
@@ -4076,12 +4114,12 @@
 
       const rightSpan = document.createElement('span');
       rightSpan.className = 'result-sol-name';
-      rightSpan.textContent = d.solutionTitle;
+      rightSpan.textContent = d.achievementName || d.solutionTitle;
 
       if (d.isNew) {
         const badge = document.createElement('span');
         badge.className = 'result-sol-new';
-        badge.textContent = 'NEW!';
+        badge.textContent = '達成!';
         rightSpan.appendChild(badge);
       }
 
@@ -4252,12 +4290,20 @@
 
         const sHead = document.createElement('div');
         sHead.className = 'ach-sol-head';
-        sHead.textContent = found ? '✓ 解法' + (idx + 1) + '：' + sol.title : '🔒 解法' + (idx + 1) + '：???';
+        const achLabel = sol.achievement || sol.title;
+        sHead.textContent = found ? '🏆 ' + achLabel : '🔒 実績 ' + (idx + 1) + '：???';
         slot.appendChild(sHead);
+
+        if (found) {
+          const sTech = document.createElement('div');
+          sTech.className = 'ach-sol-tech';
+          sTech.textContent = sol.title;
+          slot.appendChild(sTech);
+        }
 
         const sDesc = document.createElement('div');
         sDesc.className = 'ach-sol-desc';
-        sDesc.textContent = found ? sol.desc : '別のアプローチでクリアすると解放';
+        sDesc.textContent = found ? sol.desc : '別のアプローチでクリアすると実績が解放されます';
         slot.appendChild(sDesc);
 
         if (found && sol.codeHint) {
@@ -4425,17 +4471,9 @@
     on('story-stage-frame', 'click', function () {
       safeCall('シナリオ送り', nextStoryPage);
     });
-    on('stage-clear-overlay', 'click', function (e) {
-      e.stopPropagation();
-      safeCall('クリア解説送り', proceedFromClearOverlay);
-    });
     on('btn-clear-next', 'click', function (e) {
       e.stopPropagation();
       safeCall('クリア解説送り', proceedFromClearOverlay);
-    });
-    on('boss-clear-overlay', 'click', function (e) {
-      e.stopPropagation();
-      safeCall('実技解説送り', proceedFromClearOverlay);
     });
     on('btn-boss-clear-next', 'click', function (e) {
       e.stopPropagation();
@@ -4510,7 +4548,7 @@
       ariaLabel: 'ステージ内オブジェクト一覧',
       showReset: true,
       showRun: true,
-      runLabel: '反映（' + PUZZLE_FREE_APPLIES + '）',
+      runLabel: 'できた！（' + PUZZLE_FREE_APPLIES + '）',
       runBtnClass: 'btn btn-run btn-apply-puzzle',
       onSelectObject: function (id) {
         if (state.isRunning) return;
@@ -4533,7 +4571,7 @@
           updatePuzzleApplyBadge();
           puzzleInspector.updateRunState({
             runVisible: true,
-            runLabel: puzzle.applyLeft > 0 ? '反映（' + puzzle.applyLeft + '）' : '反映（HP-1）',
+            runLabel: puzzle.applyLeft > 0 ? 'できた！（' + puzzle.applyLeft + '）' : 'できた！（HP-1）',
             runHighlight: puzzle.hasPendingChanges,
             runDanger: puzzle.applyLeft <= 0,
             runDisabled: state.isRunning
@@ -4546,7 +4584,7 @@
           $('stage-feedback'),
           state.difficulty === 'easy'
             ? '「' + val + '」を貼り付けました'
-            : '「' + val + '」を貼り付けました（「反映」で適用）',
+            : '「' + val + '」を貼り付けました（「できた！」で実行）',
           state.difficulty === 'easy' ? 'success' : 'info'
         );
       },
@@ -4593,7 +4631,7 @@
         if (phase) applyBossPreview(phase);
       },
       onPasted: function (val) {
-        setFeedback($('boss-feedback'), '📋 「' + val + '」を貼り付けて反映しました！', 'success');
+        setFeedback($('boss-feedback'), '📋 「' + val + '」を貼り付けました！', 'success');
       },
       onHint: function () {
         const phase = state.bossPhases[state.bossPhaseIndex];

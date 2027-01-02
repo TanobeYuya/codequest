@@ -34,19 +34,22 @@
         {
           id: 'd-none',
           title: 'd-none で存在消去',
-          desc: 'Bootstrap の display: none クラス d-none で障壁を消す。',
+          achievement: '存在ごとシュレッダー',
+          desc: 'd-none は、要素を非表示にして画面上の場所・当たり判定からも取り除く Bootstrap クラス（CSS の display: none 相当）です。トゲ罠に付けることで罠そのものが消え、安全に通れるようになります。',
           codeHint: 'class="trap d-none"'
         },
         {
           id: 'collapse',
           title: 'collapse で折りたたみ封印',
-          desc: 'collapse クラスで障壁を非表示の折りたたみ状態にする。',
+          achievement: 'トゲを畳んでお片付け',
+          desc: 'collapse は、開閉メニューやアコーディオンを折りたたんで隠す Bootstrap クラスです。show クラスがない間は非表示になるため、トゲ罠を閉じた状態にすれば通路から隠せます。',
           codeHint: 'class="trap collapse"'
         },
         {
           id: 'pe-none',
           title: 'pe-none で当たり判定すり抜け',
-          desc: 'pointer-events: none 相当の pe-none で障壁を無効化する。',
+          achievement: 'すり抜け体質の達人',
+          desc: 'pe-none は、クリックやタップなどのポインター操作を要素が受け取らないようにする Bootstrap クラス（CSS の pointer-events: none 相当）です。このゲーム内ではトゲ罠に付けることで、接触判定も含めて素通りできるようになります。',
           codeHint: 'class="trap pe-none"'
         }
       ],
@@ -137,19 +140,22 @@
         {
           id: 'justify-end',
           title: 'd-flex justify-content-end',
-          desc: '親レールに d-flex justify-content-end を付けて右寄せする。',
+          achievement: '右端ピタ止めマスター',
+          desc: 'justify-content-end は、d-flex（Flexbox）の親要素内で子要素を横方向の右端へ揃える Bootstrap クラスです。レールに付けると木箱が右端スイッチの真上へ移動し、扉のロックが解除されます。',
           codeHint: 'class="track d-flex justify-content-end"'
         },
         {
           id: 'row-reverse',
           title: 'd-flex flex-row-reverse',
-          desc: '親レールを横反転して箱を右端から配置する。',
+          achievement: '逆走でスイッチ起動',
+          desc: 'flex-row-reverse は、Flexbox の並び方向を通常の左→右から右→左へ反転させる Bootstrap クラスです。木箱の配置起点が右端に変わるため、結果として箱がスイッチへ運ばれて開通します。',
           codeHint: 'class="track d-flex flex-row-reverse"'
         },
         {
           id: 'ms-auto',
           title: '箱に ms-auto（左マージン自動）',
-          desc: 'd-flex 内の箱へ ms-auto を付けて右端へ押し出す。',
+          achievement: '余白の圧力で押し出し',
+          desc: 'ms-auto は、Flex アイテムの開始側（左）の余白を自動で最大まで広げる Bootstrap クラス（CSS の margin-left: auto 相当）です。箱の左側に余白が集まるため箱が右端のスイッチまで押し出されます。',
           codeHint: 'class="box ms-auto"'
         }
       ],
@@ -161,7 +167,7 @@
         hints: [
           'まずレールに d-flex を付けないと Flex ユーティリティは効かない。',
           'Bootstrap 5 では左マージン自動は ml-auto ではなく ms-auto（margin-start）だ！',
-          'レールに d-flex justify-content-end ／ d-flex flex-row-reverse、または d-flex ＋箱に ms-auto で突破！'
+          'レールに d-flex justify-content-end ／ d-flex flex-row-reverse、または d-flex ＋箱に ms-auto で「できた！」を押そう！'
         ],
         evaluate: function (vals) {
           const trackHtml = vals['track:html'] || '';
@@ -268,19 +274,22 @@
         {
           id: 'col-12',
           title: 'col-12 で全幅12カラム架橋',
-          desc: '12分割グリッドの最大幅 col-12 で橋を向こう岸まで架ける。',
+          achievement: '12分割フル活用の大橋',
+          desc: 'col-12 は、Bootstrap の 12 分割グリッドで 12 個分（＝横幅 100%）を占めるクラスです。短かった橋を横幅いっぱいに伸ばせるため、深い谷の向こう岸までしっかり届いて渡れます。',
           codeHint: 'class="bridge col-12"'
         },
         {
           id: 'col-10',
           title: 'col-10 で対岸まで到達',
-          desc: '10カラム幅（約83%）に伸ばして谷を越える。',
+          achievement: '2割の遊び心を残す職人',
+          desc: 'col-10 は、Bootstrap の 12 分割グリッドで 10 個分（約 83.3%）の幅を確保するクラスです。谷を跨ぐには十分な長さまで橋が広がるため、全幅にしなくても安全に対岸へ到達できます。',
           codeHint: 'class="bridge col-10"'
         },
         {
           id: 'w-100',
           title: 'w-100 で幅100%に拡張',
-          desc: '幅ユーティリティ w-100 で橋をいっぱいに広げる。',
+          achievement: '潔い100%ストレート架橋',
+          desc: 'w-100 は、要素の横幅を親要素いっぱいの 100% にする Bootstrap の幅ユーティリティ（width: 100% 相当）です。橋に指定するだけで端から端まで伸び、確実に谷を渡れる足場が完成します。',
           codeHint: 'class="bridge w-100"'
         }
       ],
@@ -292,7 +301,7 @@
         hints: [
           'Bootstrap のグリッドは横 12 カラムで構成されている。今は col-2（1/6幅）しかない。',
           '谷を渡るには 10 カラム以上、または幅 100% が必要だ。',
-          'col-12 ／ col-10 ／ w-100 のいずれかを指定して反映しよう！'
+          'col-12 ／ col-10 ／ w-100 のいずれかを指定して「できた！」を押そう！'
         ],
         evaluate: function (vals) {
           const html = vals['bsBridge:html'] || '';
@@ -364,19 +373,22 @@
         {
           id: 'fix-signal',
           title: 'bg-danger + bg-secondary で信号修理',
-          desc: '赤ランプを bg-danger、青ランプを bg-secondary にして車を止める。',
+          achievement: '交通ルールを尊ぶ市民',
+          desc: 'bg-danger（危険＝赤）と bg-secondary（補助＝グレー）は、背景色を設定する Bootstrap クラスです。上ランプを赤、下の青ランプを消灯グレーに戻すことで信号が赤になり、暴走車列が止まります。',
           codeHint: 'class="lamp-red bg-danger"'
         },
         {
           id: 'car-vanish',
           title: '車列に d-none で消去',
-          desc: '暴走車列に d-none クラスを付けて消す。',
+          achievement: '神の渋滞ゼロ宣言',
+          desc: 'd-none は、要素を非表示にし画面上のスペースと当たり判定からも消す Bootstrap クラス（display: none 相当）です。車列に付けるだけで走る車ごと道路から消え、安全に横断できます。',
           codeHint: 'class="car-lane d-none"'
         },
         {
           id: 'car-collapse',
           title: '車列に collapse で封印',
-          desc: '暴走車列を collapse 状態にして道路を空ける。',
+          achievement: '全車まとめて立体収納',
+          desc: 'collapse は、要素を折りたたみ非表示にする Bootstrap クラスです。車列に指定して show を持たせないことで車両が隠れ、横断歩道の上から危険が取り除かれます。',
           codeHint: 'class="car-lane collapse"'
         }
       ],
@@ -473,19 +485,22 @@
         {
           id: 'overflow-hidden',
           title: 'overflow-hidden で堰き止め',
-          desc: '水槽に overflow-hidden を指定して溢れを防ぐ。',
+          achievement: 'はみ出し禁止令の発令者',
+          desc: 'overflow-hidden は、要素の枠からはみ出た中身を切り取って隠す Bootstrap クラス（CSS の overflow: hidden 相当）です。水槽に付けることで枠外へ溢れた濁流がカットされ、通路が安全になります。',
           codeHint: 'class="tank overflow-hidden"'
         },
         {
           id: 'overflow-clip',
           title: 'overflow-clip で厳密カット',
-          desc: 'BS5 の overflow-clip ではみ出した濁流を切り取る。',
+          achievement: '1pxも逃さぬダム管理人',
+          desc: 'overflow-clip は、はみ出した部分をスクロールすら作らず厳密に切り落とす Bootstrap クラス（CSS の overflow: clip 相当）です。水槽からはみ出た濁流を枠でスパッと断ち切り、浸水を防げます。',
           codeHint: 'class="tank overflow-clip"'
         },
         {
           id: 'water-dnone',
           title: '濁流に d-none で消去',
-          desc: '濁流要素に d-none を指定して消してしまう。',
+          achievement: '蒸発ボタンをポチッ',
+          desc: 'd-none は、要素を描画・レイアウト・当たり判定のすべてから消し去る Bootstrap クラス（display: none 相当）です。溢れていた濁流そのものに指定することで水害が完全に消滅します。',
           codeHint: 'class="water d-none"'
         }
       ],
@@ -602,19 +617,22 @@
         {
           id: 'gap-5',
           title: 'gap-5 で大きく間隔を空ける',
-          desc: 'd-flex flex-column gap-5 でトゲ同士を離す。',
+          achievement: 'ソーシャルディスタンス達人',
+          desc: 'gap-5 は、Flexbox や Grid 内の子要素同士の間隔を最大サイズで広げる Bootstrap クラスです。縦に並んだトゲ同士の間に広い隙間が生まれ、真ん中を安全にくぐり抜けられます。',
           codeHint: 'class="spikes d-flex flex-column gap-5"'
         },
         {
           id: 'between',
           title: 'justify-content-between で上下分離',
-          desc: 'トゲを上下の端へ寄せて中央の道を開く。',
+          achievement: 'トゲを端へ追いやる外交官',
+          desc: 'justify-content-between は、Flex コンテナの先頭と末尾を両端に寄せ、残りの空間を間に均等配分するクラスです。トゲが上下の端に分離されるため、中央に安全な一本道が開きます。',
           codeHint: 'justify-content-between'
         },
         {
           id: 'around',
           title: 'justify-content-around で均等分散',
-          desc: '均等な余白を配分して中央を通れるようにする。',
+          achievement: '黄金比でトゲを整理整頓',
+          desc: 'justify-content-around は、各 Flex アイテムの前後へ均等な余白を配分する Bootstrap クラスです。トゲの周囲に余裕が生まれて間隔が広がり、間を安全に通れるようになります。',
           codeHint: 'justify-content-around'
         }
       ],
@@ -701,19 +719,22 @@
         {
           id: 'key-z3',
           title: '鍵に z-3 で手前表示',
-          desc: '鍵のクラスを position-relative z-3 にして壁（z-2）より前に出す。',
+          achievement: '鍵を主役に引き抜き成功',
+          desc: 'z-3 は、要素の重なり順（z-index: 3）を高くして手前に描画する Bootstrap クラスで position-relative 等と組んで使います。壁（z-2）より前に出すことで埋まっていた鍵を掴んで扉を開けられます。',
           codeHint: 'class="hidden-key position-relative z-3"'
         },
         {
           id: 'wall-zn1',
           title: '壁に z-n1 で奥へ下げる',
-          desc: '壁を z-n1（z-index: -1）にして鍵の後ろへ回す。',
+          achievement: '壁を背景扱いする暴挙',
+          desc: 'z-n1 は、要素の重なり順をマイナス（z-index: -1）にして背後へ送る Bootstrap クラスです。手前に覆いかぶさっていた壁を奥へ退かすことで、隠れていた鍵が表に出て取得できます。',
           codeHint: 'class="cover-wall position-relative z-n1"'
         },
         {
           id: 'wall-dnone',
           title: '壁に d-none で消去',
-          desc: '壁自体を d-none で消して鍵を取る。',
+          achievement: '壁を掘らずに消す解体屋',
+          desc: 'd-none は、要素を画面からもレイアウトからも完全に取り除く Bootstrap クラス（display: none 相当）です。邪魔な壁自体を消去すれば奥の鍵がそのまま露出し、ラクに回収できます。',
           codeHint: 'class="cover-wall d-none"'
         }
       ],
@@ -832,19 +853,22 @@
         {
           id: 'rounded-circle',
           title: 'rounded-circle で真円にして転がす',
-          desc: '岩に rounded-circle を付けて坂を転がす。',
+          achievement: '岩をボールにした彫刻家',
+          desc: 'rounded-circle は、要素の角を 50% 丸めて円形にする Bootstrap クラス（border-radius: 50% 相当）です。引っかかっていた四角い岩を丸くすれば坂道を転がり落ち、スイッチを押してくれます。',
           codeHint: 'class="boulder rounded-circle"'
         },
         {
           id: 'rounded-pill',
           title: 'rounded-pill で丸く転がす',
-          desc: 'カプセル型の rounded-pill で坂を転がす。',
+          achievement: 'カプセル岩でスイッチON',
+          desc: 'rounded-pill は、左右の角を大きく丸めてカプセル形状にする Bootstrap クラスです。岩の引っかかりがなくなって坂を滑らかに転がり、遠くのスイッチに命中して扉が開きます。',
           codeHint: 'class="boulder rounded-pill"'
         },
         {
           id: 'track-end',
           title: '坂レーンを justify-content-end へ',
-          desc: '親レーンに d-flex justify-content-end を付けて右端スイッチへ配置。',
+          achievement: '重力無視のワープ搬入',
+          desc: 'justify-content-end は、d-flex 指定した親要素の中身を右端へ揃える Bootstrap クラスです。丸めずに坂レーンごと右寄せすれば、岩がスイッチの真上へ移動して確実に開通します。',
           codeHint: 'class="slope d-flex justify-content-end"'
         }
       ],
@@ -960,19 +984,22 @@
         {
           id: 'btn-primary',
           title: 'btn-primary の disabled 解除',
-          desc: 'disabled クラスと属性を外して btn btn-primary で開門する。',
+          achievement: '王道プライマリー開門',
+          desc: 'btn btn-primary は、Bootstrap 標準の主要アクションボタンを作るクラスですが、disabled が付くと押せなくなります。クラスと属性から disabled を外すことで正常なスイッチに戻り、ゲートが開きます。',
           codeHint: '<button class="btn btn-primary">開門</button>'
         },
         {
           id: 'btn-success',
           title: 'btn-success で緑ボタン起動',
-          desc: 'disabled を外しつつ btn btn-success で起動する。',
+          achievement: '青信号色の開門スイッチ',
+          desc: 'btn-success は、成功や実行などのポジティブな操作を表す緑色ボタン用 Bootstrap クラスです。disabled を外して有効化することでスイッチが起動し、鉄格子ゲートが開きます。',
           codeHint: '<button class="btn btn-success">開門</button>'
         },
         {
           id: 'gate-dnone',
           title: 'ゲートに d-none で消去',
-          desc: '鉄格子ゲートに d-none を付けて消す。',
+          achievement: 'ボタンを無視した力技',
+          desc: 'd-none は、要素を画面上からも空間上からも完全に消す Bootstrap クラス（display: none 相当）です。スイッチを直さなくても鉄格子ゲートそのものに付ければ、扉ごと消えて通り抜けられます。',
           codeHint: 'class="gate d-none"'
         }
       ],
@@ -1102,19 +1129,22 @@
         {
           id: 'nowrap-fs1',
           title: 'text-nowrap + fs-1 で巨大一本橋',
-          desc: '折り返し禁止と最大フォントサイズ fs-1 で谷へ架橋する。',
+          achievement: '改行許さぬ巨大フォント橋',
+          desc: 'text-nowrap は文章の自動改行を禁止するクラス、fs-1 は最大級の見出し文字サイズにする Bootstrap クラスです。橋の横棒を折り返させず巨大化することで、谷を跨ぐ一本の頑丈な橋になります。',
           codeHint: 'class="bridge text-nowrap fs-1"'
         },
         {
           id: 'w100-nowrap',
           title: 'w-100 + text-nowrap で全幅架橋',
-          desc: '幅100%と折り返し禁止で対岸まで繋ぐ。',
+          achievement: '1行厳守のフルスパン橋',
+          desc: 'w-100 は親要素いっぱいの幅 100% にするクラス、text-nowrap は折り返しを止めるクラスです。2 つを組み合わせることで途中で下に折れず真っすぐ対岸まで伸びた橋が完成します。',
           codeHint: 'class="bridge w-100 text-nowrap"'
         },
         {
           id: 'block-w100',
           title: 'd-block + w-100 で板橋化',
-          desc: 'ブロック要素の全幅指定でしっかりした板橋にする。',
+          achievement: 'どっしりブロック板橋職人',
+          desc: 'd-block は要素を幅いっぱいに広がるブロック要素へ変えるクラス（display: block 相当）、w-100 は幅 100% 指定です。インライン要素では効きにくい横幅がしっかり確保され、安定して渡れる板橋になります。',
           codeHint: 'class="bridge d-block w-100"'
         }
       ],
@@ -1200,19 +1230,22 @@
         {
           id: 'align-start',
           title: 'align-items-start で上揃え',
-          desc: 'シャフトの縦揃えを align-items-start にしてリフトを上段へ上げる。',
+          achievement: '天辺キャッチのリフト技師',
+          desc: 'align-items-start は、d-flex 内の子要素を交差軸（縦方向）の上端に揃える Bootstrap クラスです。下側に沈んでいたリフト足場を上段フロアの位置まで引き上げ、向こう側へ渡れるようにします。',
           codeHint: 'class="shaft d-flex align-items-start"'
         },
         {
           id: 'flex-col',
           title: 'flex-column で上詰め配置',
-          desc: '縦方向 Flex にしてリフトを上端から配置する。',
+          achievement: '縦積みでエレベーター復旧',
+          desc: 'flex-column は、Flexbox の並び方向を横から縦（上から下）へ変える Bootstrap クラスです。子要素であるリフトが上から順に配置されるため、自然と最上段へ到着して足場が繋がります。',
           codeHint: 'class="shaft d-flex flex-column"'
         },
         {
           id: 'mb-auto',
           title: 'リフトに mb-auto で上へ押し上げ',
-          desc: '下マージン自動（mb-auto）でリフトを天井側へ押し上げる。',
+          achievement: '下余白の浮力で天井到達',
+          desc: 'mb-auto は、要素の下側の余白を自動で最大まで広げる Bootstrap クラス（CSS の margin-bottom: auto 相当）です。リフトの下側に全余白が集まるため、リフト本体が天井側へぐいっと押し上げられます。',
           codeHint: 'class="lift mb-auto"'
         }
       ],
@@ -1329,19 +1362,22 @@
         {
           id: 'pass-first',
           title: '通路を order-first で先頭へ',
-          desc: '通路パネルに order-first を指定して上段の正面へ移動する。',
+          achievement: '割り込み先頭ゲッター',
+          desc: 'order-first は、HTML の記述順を変えずに Flex 要素を一番先頭（order: -1）へ表示する Bootstrap クラスです。下にいた開通パネルを正面の上段へ移動させることで、安全なルートが開きます。',
           codeHint: 'class="panel-pass order-first"'
         },
         {
           id: 'wall-last',
           title: '壁を order-last で末尾へ退避',
-          desc: '壁パネルに order-last を指定して下段へ押し下げる。',
+          achievement: '壁を後ろへ追放する策士',
+          desc: 'order-last は、HTML の構造を保ったまま要素の表示順だけを末尾（order: 6）へ回す Bootstrap クラスです。邪魔な壁パネルを後ろへ送ると開通パネルが繰り上がり、正面が通れるようになります。',
           codeHint: 'class="panel-wall order-last"'
         },
         {
           id: 'wall-dnone',
           title: '壁パネルを d-none で消去',
-          desc: '壁パネルを d-none で消して通路を上段へ繰り上げる。',
+          achievement: '順番待ちを飛ばして削除',
+          desc: 'd-none は、要素を完全非表示にしてスペースからも取り除く Bootstrap クラス（display: none 相当）です。上の壁パネルを消すことで下の開通パネルがそのまま繰り上がり、道が開通します。',
           codeHint: 'class="panel-wall d-none"'
         }
       ],

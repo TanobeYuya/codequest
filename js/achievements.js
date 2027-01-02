@@ -49,6 +49,7 @@
           return {
             id: s.id,
             title: String(s.title || s.id),
+            achievement: String(s.achievement || s.title || s.id),
             desc: String(s.desc || ''),
             codeHint: String(s.codeHint || '')
           };

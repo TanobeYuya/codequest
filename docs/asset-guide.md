@@ -1,4 +1,4 @@
-# CodeQuest（仮） アセット棚卸し & 制作用プロンプト集（v0.25 準拠）
+# CodeQuest（仮） アセット棚卸し & 制作用プロンプト集（v0.27 進捗反映）
 
 > **目的**：現在 `■`（仮オブジェクト）や SVG プレースホルダー・無音になっている **アイコン・オブジェクト・背景・紙芝居イラスト・BGM・SE** を、後から一気に差し替えられるように整理したドキュメント兼プロンプト集です。
 >
@@ -184,7 +184,7 @@ assets/
 | 1 | `type_blip` | 紙芝居 1 文字送り | 矩形波/三角波 440〜520Hz・25ms（Undertale 風） | `tiny soft retro RPG dialogue text blip, short 30ms` |
 | 2 | `ev_boom` | 紙芝居エレベーター爆破 | ノイズ＋低音ピッチドロップ 120→30Hz・600ms | `comical punchy cartoon metal elevator explosion boom, crisp smoke decay, 0.8s` |
 | 3 | `select` | オブジェクト選択 / タブ切替 | サイン波 660→880Hz・45ms | `clean soft UI glass click tick, game menu select, 0.1s` |
-| 4 | `apply` | 「反映」ボタン押下 | 三角波 520→780Hz・80ms | `snappy digital code compile confirm chime, light sci-fi blip, 0.15s` |
+| 4 | `apply` | 「できた！」ボタン押下 | 三角波 520→780Hz・80ms | `snappy digital code compile confirm chime, light sci-fi blip, 0.15s` |
 | 5 | `error_hit` | 誤答・衝突・HP-1 | ノコギリ波 220→110Hz・180ms | `short retro puzzle buzz error thud, soft impact, 0.25s` |
 | 6 | `fall` | 谷に落下 | サイン波 600→150Hz 下降・350ms | `playful descending cartoon falling whistle thump, 0.4s` |
 | 7 | `unlock` | 鍵入手・扉開錠・金庫開錠 | 2 音チャイム（660→990Hz）・220ms | `crisp metallic lock click open and bright chime, 0.3s` |
@@ -202,11 +202,12 @@ assets/
 
 ## 5. おすすめの制作ロードマップ（コスパ最強順）
 
-1. **Phase 1（体感変化・大／コスト 0）**
-   - **Web Audio API で SE 16 種を内蔵実装**（ミュートボタン付き・画像不要で一気に「ゲーム感」が出る！）
-   - **紙芝居イラスト 5 枚** を Dreamina / Copilot / Nano Banana で生成し `assets/story/` へ配置
-2. **Phase 2（見た目の脱プロトタイプ）**
-   - **必須オブジェクト 16 種**（特に `player`, `goal`, `rock`, `key`, `door`, `car`, `boss`, `bsBoss`）＋ **背景 6 種** を生成して `js/assets.js` と CSS に反映
+1. **Phase 1（完了 ✅：v0.26）**
+   - **Web Audio API で SE 17 種を内蔵実装**（`js/sound.js`・ミュートボタン付き）
+   - **紙芝居イラスト 5 枚** を生成し `assets/story/` へ配置（SVG 自動フォールバック温存）
+2. **Phase 2（進行中 🔄：v0.27 で前半 8 種完了）**
+   - **実装済み（8 種・`assets/objects/*.png`）**：`player`, `goal`, `rock`, `key`, `wall`, `doorOpen`, `sign`, `turret`（`128×128` 透過 PNG＋`■` 自動フォールバック）
+   - **残り Phase 2 後半（v0.28 予定）**：オブジェクト 8 種（`car`, `boss`, `hammer`, `shield`, `brokenImg`, `door`, `bsBoss`, `scythe`）＋背景 6 種（`bg-hallway`, `bg-valley`, `bg-road`, `bg-cliff-ladder`, `bg-lobby-exam`, `bg-annex-bs`）
 3. **Phase 3（仕上げ・公開強化）**
    - **Suno で BGM 5 曲＋ジングル 2 種** を生成・ループ調整して組み込み
    - 準必須オブジェクト 12 種（差し替えネタ用）と `favicon.svg` / `ogp.png` を追加

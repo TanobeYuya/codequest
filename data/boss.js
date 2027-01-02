@@ -36,19 +36,22 @@
         {
           id: 'dodge',
           title: 'Flexbox で横へ回避',
-          desc: 'arena の justify-content: flex-end; 等で中央から避ける。',
+          achievement: 'ハンマー寸前の横ステップ',
+          desc: 'justify-content: flex-end; は、Flexbox コンテナ内の子要素を主軸（横方向）の右端へ寄せる CSS です。自機エリアに指定すると中央の危険地帯から自機だけが横へ移動し、ハンマーの落下を安全にかわせます。',
           codeHint: 'justify-content: flex-end;'
         },
         {
           id: 'vanish',
           title: 'ハンマーを display: none で消去',
-          desc: 'ハンマーの CSS に display: none; を指定して存在ごと消す。',
+          achievement: '武器ごと存在抹消',
+          desc: 'display: none; は、要素を画面の描画だけでなくレイアウト・当たり判定からも完全に取り除く CSS です。巨大ハンマー自体に指定すれば落ちてくる攻撃オブジェクトが世界から消え、ノーダメージで防げます。',
           codeHint: 'display: none;'
         },
         {
           id: 'swap',
           title: 'ハンマーを枕・羽根に差し替え',
-          desc: 'HTML の src を pillow.png / feather.png にして無害化する。',
+          achievement: '安眠カウンター',
+          desc: 'img タグの src 属性は、どの画像ファイルを読み込んで表示するかを指定する HTML 属性です。ハンマーの画像を pillow.png（枕）や feather.png（羽根）に差し替えると攻撃がふわふわの寝具になり、直撃しても無害化できます。',
           codeHint: '<img src="pillow.png">'
         }
       ],
@@ -196,19 +199,22 @@
         {
           id: 'layer',
           title: 'z-index で盾の後ろへ防御',
-          desc: '自機・盾の z-index を調整して盾の背後に隠れる。',
+          achievement: '盾の背後で涼しい顔',
+          desc: 'z-index は、重なり合った要素のうちどれを手前・奥に表示するかの順番を決める CSS（position 指定時に有効）です。自機の値を盾より小さくすれば盾が前に出て、横薙ぎの大鎌を物理的にブロックできます。',
           codeHint: 'z-index: -1;'
         },
         {
           id: 'vanish',
           title: '大鎌を display: none で消去',
-          desc: '大鎌の CSS に display: none; を指定して消す。',
+          achievement: '斬撃キャンセル界隈',
+          desc: 'display: none; は、要素の描画とレイアウト上の存在そのものを完全に消去する CSS です。飛んでくる大鎌自体に指定すると攻撃そのものが発生しなくなり、無傷でやり過ごせます。',
           codeHint: 'display: none;'
         },
         {
           id: 'swap',
           title: '大鎌を花束・紙に差し替え',
-          desc: '大鎌の HTML を src="flower.png" 等へ変えて無害化する。',
+          achievement: '殺伐を花で包む男',
+          desc: 'img タグの src 属性は、表示する画像データの中身を指定する HTML 属性です。凶器の大鎌を flower.png（花束）や paper.png（紙）へ差し替えることで、攻撃が平和なアイテムに変わりダメージを受けません。',
           codeHint: '<img src="flower.png">'
         }
       ],
@@ -379,19 +385,22 @@
         {
           id: 'align-duck',
           title: 'align-items: flex-end でしゃがみ回避',
-          desc: '自機エリアを align-items: flex-end; にして下段へ避ける。',
+          achievement: '華麗なるローリング回避',
+          desc: 'align-items: flex-end; は、Flexbox コンテナ内の子要素を交差軸（縦方向）の下端へ揃える CSS です。上段を横切るレーザーに対して自機エリアの下端にしゃがみ込むことで、照射ラインの下をすり抜けて回避できます。',
           codeHint: 'align-items: flex-end;'
         },
         {
           id: 'vanish',
           title: 'レーザーを display: none で消去',
-          desc: 'レーザー本体に display: none; を指定して消滅させる。',
+          achievement: '光学兵器をミュート',
+          desc: 'display: none; は、要素を画面上からもレイアウト上からも完全に消し去る CSS です。レーザー本体に指定すればビームが存在ごと消滅し、直撃を防ぐことができます。',
           codeHint: '.laser { display: none; }'
         },
         {
           id: 'overflow',
           title: '砲口を overflow: hidden で封印',
-          desc: '照射口コンテナに overflow: hidden; を設定してビームを封じ込める。',
+          achievement: '砲口フタ閉め職人',
+          desc: 'overflow: hidden; は、親ボックスの枠からはみ出た子要素の表示を切り取って隠す CSS です。照射口コンテナに指定すればレーザー光線が砲口の外へ伸びられなくなり、発射を封じ込められます。',
           codeHint: 'overflow: hidden;'
         }
       ],
@@ -493,19 +502,22 @@
         {
           id: 'pointer-none',
           title: 'pointer-events: none で透過',
-          desc: '呪いの膜のクリック判定だけをすり抜けさせてシールドを起動する。',
+          achievement: '呪いをスルーする指先',
+          desc: 'pointer-events: none; は、要素がクリックやタップなどのポインター操作を受け取らず背後に素通りさせる CSS です。上に被さる呪いの膜に指定することで、その奥にあるシールドボタンを押して防御できます。',
           codeHint: 'pointer-events: none;'
         },
         {
           id: 'layer-front',
           title: 'z-index でシールドを手前へ',
-          desc: 'シールドボタンを膜より手前（または膜を奥）に配置して起動する。',
+          achievement: 'ボタンの最前列ゴリ押し',
+          desc: 'z-index は、重なった要素の表示・クリック判定の前後関係を決める CSS（position 指定時に有効）です。シールドボタンを膜より手前に出すことで、邪魔な膜を無視してボタンを直接押せるようになります。',
           codeHint: 'position: relative; z-index: 30;'
         },
         {
           id: 'curse-vanish',
           title: '呪いの膜を display: none で消去',
-          desc: '呪いの膜そのものを存在ごと消去してシールドを起動する。',
+          achievement: '結界ごとデリート',
+          desc: 'display: none; は、要素を描画・レイアウト・操作判定のすべてから完全に取り除く CSS です。シールドを覆う呪いの膜に指定すれば膜そのものが消え去り、安全にシールドを起動できます。',
           codeHint: '.curse { display: none; }'
         }
       ],
@@ -611,19 +623,22 @@
         {
           id: 'beam',
           title: '反撃ビームを起動',
-          desc: '<button> の disabled 属性を外して反撃ビームを発射する。',
+          achievement: '定時退社ビーム発射',
+          desc: 'disabled は、ボタン等のフォーム部品を操作不可（ロック状態）にする HTML 属性です。この属性を外して有効な <button> に戻すことで、封じられていた反撃ビームをそのまま撃てるようになります。',
           codeHint: '<button>反撃ビーム</button>'
         },
         {
           id: 'swap',
           title: 'ボスを弱体化差し替え',
-          desc: 'ボス画像を src="slime.png" や chick.png に変えて一撃撃破する。',
+          achievement: '講師をスライムに転生',
+          desc: 'img タグの src 属性は、画面に読み込んで表示する画像ソースを決める HTML 属性です。強敵のボスの画像を slime.png や chick.png に差し替えると正体が弱体化モンスターになり、一撃で倒せます。',
           codeHint: '<img src="slime.png">'
         },
         {
           id: 'vanish',
           title: 'ボスを display: none で消去',
-          desc: 'ボス本体に display: none; を指定してこの世界から消し去る。',
+          achievement: '講師ごと世界から削除',
+          desc: 'display: none; は、要素を画面・レイアウト・当たり判定からまるごと削除する CSS です。ボス本体に指定すると強敵そのものが世界から消滅し、戦わずに決着をつけられます。',
           codeHint: '.boss { display: none; }'
         }
       ],
@@ -751,19 +766,22 @@
         {
           id: 'dodge',
           title: 'justify-content-end で横回避',
-          desc: '自機エリアに d-flex justify-content-end 等を付けてかわす。',
+          achievement: 'クラス1行で華麗にサイド',
+          desc: 'justify-content-end は、d-flex 指定した親要素内の子要素を右端へ寄せる Bootstrap クラス（CSS の justify-content: flex-end 相当）です。中央の危険域から自機を横へ逃がし、ハンマー直撃を避けられます。',
           codeHint: 'class="arena d-flex justify-content-end"'
         },
         {
           id: 'vanish',
           title: 'ハンマーに d-none で消去',
-          desc: 'ハンマーに d-none を指定して存在ごと消す。',
+          achievement: 'クラス1発で鉄槌消滅',
+          desc: 'd-none は、要素を完全非表示にして空間からも取り除く Bootstrap クラス（CSS の display: none 相当）です。巨大ハンマーに付けることで攻撃オブジェクト自体が存在ごと消え、安全に防げます。',
           codeHint: 'class="hammer d-none"'
         },
         {
           id: 'collapse',
           title: 'ハンマーに collapse で封印',
-          desc: 'ハンマーを collapse 状態にして無力化する。',
+          achievement: 'ハンマー折り畳み収納',
+          desc: 'collapse は、アコーディオン等の開閉要素を非表示状態に折りたたむ Bootstrap クラスです。show クラスがない限り画面上では非表示になるため、ハンマーに付けると降りてくる前に封印できます。',
           codeHint: 'class="hammer collapse"'
         }
       ],
@@ -854,19 +872,22 @@
         {
           id: 'layer',
           title: 'z-n1 / z-3 で盾ガード',
-          desc: '自機を z-n1（または盾を z-3）にして盾の裏へ隠れる。',
+          achievement: '奥行き操りガードマン',
+          desc: 'z-n1 / z-3 は、要素の重なり順（z-index: -1 / 3）を手軽に指定できる Bootstrap クラスで position-relative 等と組んで使います。自機を盾より奥に回すことで、横薙ぎの大鎌から身を守れます。',
           codeHint: 'class="player position-relative z-n1"'
         },
         {
           id: 'vanish',
           title: '大鎌に d-none で消去',
-          desc: '大鎌へ d-none を指定して消滅させる。',
+          achievement: '刃をなかったことにする術',
+          desc: 'd-none は、要素を非表示にしレイアウトからも消去する Bootstrap クラス（display: none 相当）です。飛んでくる大鎌へ指定すると攻撃オブジェクト自体が消え去り、ノーダメージで防げます。',
           codeHint: 'class="scythe d-none"'
         },
         {
           id: 'collapse',
           title: '大鎌に collapse で封印',
-          desc: '大鎌へ collapse を指定して折りたたむ。',
+          achievement: '大鎌ポケットサイズ化',
+          desc: 'collapse は、コンテンツを閉じて非表示にする Bootstrap の折りたたみクラスです。大鎌へ付けて show を持たせないことで、斬撃が出る前にコンパクトに隠して無力化できます。',
           codeHint: 'class="scythe collapse"'
         }
       ],
@@ -996,19 +1017,22 @@
         {
           id: 'align-duck',
           title: 'align-items-end で下段回避',
-          desc: '自機エリアに d-flex align-items-end でしゃがみ回避する。',
+          achievement: 'BS5 リンボーダンス回避',
+          desc: 'align-items-end は、d-flex 内の子要素を縦方向の下端に揃える Bootstrap クラス（align-items: flex-end 相当）です。上段を飛ぶレーザーに対して自機を下へ寄せることで、直撃をかわしてやり過ごせます。',
           codeHint: 'class="arena d-flex align-items-end"'
         },
         {
           id: 'vanish',
           title: 'レーザーに d-none で消去',
-          desc: 'レーザーに d-none を指定して消滅させる。',
+          achievement: '光線スイッチ強制オフ',
+          desc: 'd-none は、要素を完全非表示にして空間から取り除く Bootstrap クラス（display: none 相当）です。レーザーに指定すれば発射された光線がまるごと消滅し、安全に防ぎ切れます。',
           codeHint: 'class="laser d-none"'
         },
         {
           id: 'overflow',
           title: '砲口に overflow-hidden で封印',
-          desc: '砲口コンテナへ overflow-hidden を付けてレーザーを封じる。',
+          achievement: 'BS5 砲口シーリング職人',
+          desc: 'overflow-hidden は、要素の枠からはみ出た中身を切り取って隠す Bootstrap クラス（overflow: hidden 相当）です。砲口コンテナに付けることでレーザーが外へ突き抜けず、発射自体を封じられます。',
           codeHint: 'class="cannon overflow-hidden"'
         }
       ],
@@ -1099,19 +1123,22 @@
         {
           id: 'beam',
           title: 'BS5 反撃ボタンを起動',
-          desc: 'ボタンの disabled クラスと属性を外して反撃ビームを撃つ。',
+          achievement: '完全定時退社ビーム',
+          desc: 'Bootstrap のボタンは disabled クラスや HTML の disabled 属性があると押せない状態になります。両方を取り除いて有効な btn に戻すことで、反撃ビームが発射可能になり別館の最終実技を決められます。',
           codeHint: '<button class="btn btn-primary">反撃ビーム</button>'
         },
         {
           id: 'vanish',
           title: 'ボスに d-none で消去',
-          desc: 'ボス本体に d-none を指定して完全消去する。',
+          achievement: '別館ボスごと消去RTA',
+          desc: 'd-none は、要素を完全非表示にして存在自体を消す Bootstrap クラス（display: none 相当）です。ボス本体に付けるだけで強敵が画面から消滅し、即座に決着をつけられます。',
           codeHint: 'class="boss d-none"'
         },
         {
           id: 'collapse',
           title: 'ボスに collapse で封印',
-          desc: 'ボス本体を collapse で折りたたんで封印撃破する。',
+          achievement: 'ボスを畳んで鞄に収納',
+          desc: 'collapse は、要素を折りたたんで非表示状態にする Bootstrap クラスです。ボス本体に付けて show を持たせないことで、大きな強敵でもコンパクトに閉じて封印できます。',
           codeHint: 'class="boss collapse"'
         }
       ],

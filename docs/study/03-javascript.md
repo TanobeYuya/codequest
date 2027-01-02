@@ -10,10 +10,10 @@ JavaScript は、ブラウザ上で **ユーザー操作に反応し、ゲーム
 | ファイル | 役割 |
 | :--- | :--- |
 | `js/boot.js` | CSP 準拠で CSS/JS を `?t=Date.now()` 付きで順番に読み込む起動係 |
-| `js/assets.js` | オブジェクトの見た目定義（今は仮 `■`。将来 `imgUrl` に画像を入れるだけで差替可） |
+| `js/assets.js` | オブジェクトの見た目定義（Phase 2 前半 8 種は `assets/objects/*.png` 透過ドット絵、未配置キーや読込失敗時は仮 `■` に自動フォールバック） |
 | `js/sound.js` | Web Audio API チップチューン SE エンジン（全 17 種・ミュート設定を `localStorage` 保存・無音フォールバック付き） |
 | `js/score.js` | 100 点満点スコア計算・S/A/B/C 判定・`localStorage` 読み書き（サイズ/件数上限付き） |
-| `js/achievements.js` | 各ステージ最大 3 解法のアチーブメント記録・初回チュートリアル管理・2 周目解放 |
+| `js/achievements.js` | 各ステージ最大 3 通りの実績記録（ユニーク実績名 `achievement`・徹底解説 `desc`）・初回チュートリアル管理・2 周目解放 |
 | `js/inspector.js` | パズル画面とボス戦画面で**使い回す**右側コードエディタUIコンポーネント |
 | `data/puzzles.js` | 初回チュートリアル＋1 周目 HTML & CSS パズルプール（18 問・各 3 解法） |
 | `data/puzzles-bootstrap.js` | 2 周目 Bootstrap 5 パズルプール（12 問・各 3 解法・CDN 不要） |
@@ -71,13 +71,13 @@ badge.textContent = safeRankKey.toUpperCase(); // HTMLタグとして解釈さ�
 ### 6. リポジトリパターンと `async / await`（`js/score.js`）
 現在はブラウザ内の `localStorage` に保存していますが、あえて `async getTopScores()` / `async saveScore()` にしています。将来 Firebase Firestore などのサーバー保存へ差し替えるときも、呼び出し側（`js/main.js`）の書き換えが最小限で済みます。
 
-### 7. 「編集中の値」と「反映済みの値」の 2 層管理
-Normal / Hard モードでは「反映（3）」ボタンを押すまでステージに適用されません。
+### 7. 「編集中の値」と「実行済みの値」の 2 層管理
+Normal / Hard モードでは「できた！（3）」ボタンを押すまでステージに適用されません。
 
 - `puzzle.values`：ドロップダウンや入力欄の**編集中**の値
-- `puzzle.appliedValues`：ステージの見た目と当たり判定に**実際に反映中**の値
+- `puzzle.appliedValues`：ステージの見た目と当たり判定に**実際に適用中**の値
 
-Easy モードは即時コピー、Normal / Hard は「反映」ボタン押下時のみコピーする設計です。
+Easy モードは即時コピー、Normal / Hard は「できた！」ボタン押下時のみコピーする設計です。
 
 ### 8. 三角関数によるビーム狙撃（5F ボス戦）
 砲台中心とボス中心の差分 `(dx, dy)` から距離と角度を計算しています。

@@ -49,7 +49,7 @@
     <!-- 1. タイトル画面 -->
     <section id="screen-title" class="screen screen-title">
       <div class="title-card">
-        <div class="title-badge">PROTOTYPE v0.26</div>
+        <div class="title-badge">PROTOTYPE v0.27</div>
         <h1 class="title-logo">Code<span class="accent">Quest</span></h1>
         <p class="title-sub">ダイアゴナルラン 10F からの脱出！HTML / CSS / Bootstrap 学習ゲーム</p>
 
@@ -163,7 +163,8 @@
           <!-- ステージクリア解説オーバーレイ（タップ / クリックで次へ） -->
           <div id="stage-clear-overlay" class="clear-overlay hidden" role="dialog" aria-modal="true" aria-live="polite" aria-label="ステージクリア解説">
             <div class="clear-card">
-              <div id="clear-badge" class="clear-badge">🎉 突破！</div>
+              <div id="clear-badge" class="clear-badge">🎉 STAGE CLEAR</div>
+              <div id="clear-ach-banner" class="clear-ach-banner hidden"></div>
               <h3 id="clear-sol-title" class="clear-sol-title">解法タイトル</h3>
               <pre class="clear-sol-code-wrap"><code id="clear-sol-code" class="clear-sol-code"></code></pre>
               <p id="clear-sol-desc" class="clear-sol-desc"></p>
@@ -214,7 +215,8 @@
           <!-- 1F 講師陣実技クリア解説オーバーレイ（タップ / クリックで次へ） -->
           <div id="boss-clear-overlay" class="clear-overlay hidden" role="dialog" aria-modal="true" aria-live="polite" aria-label="実技チェック解説">
             <div class="clear-card">
-              <div id="boss-clear-badge" class="clear-badge">🎉 クリア！</div>
+              <div id="boss-clear-badge" class="clear-badge">🎉 STAGE CLEAR</div>
+              <div id="boss-clear-ach-banner" class="clear-ach-banner hidden"></div>
               <h3 id="boss-clear-title" class="clear-sol-title">解法タイトル</h3>
               <pre class="clear-sol-code-wrap"><code id="boss-clear-code" class="clear-sol-code"></code></pre>
               <p id="boss-clear-desc" class="clear-sol-desc"></p>
@@ -294,8 +296,8 @@
     <section id="screen-achievements" class="screen hidden">
       <div class="result-card ach-card">
         <div class="floor-kicker">ACHIEVEMENTS</div>
-        <h2 class="section-title">🏆 解法アチーブメント</h2>
-        <p class="ranking-sub">各ステージには最大3つの解法があります。別ルートでクリアするとコレクションが埋まります！</p>
+        <h2 class="section-title">🏆 実績（Achievements）</h2>
+        <p class="ranking-sub">各ステージには最大3通りのクリア実績があります。別のアプローチでクリアするとユニークな実績が集まります！</p>
 
         <div class="ach-summary-box">
           <div class="ach-summary-top">

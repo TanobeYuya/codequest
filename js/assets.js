@@ -15,7 +15,7 @@
       color: '#2563eb',
       bg: '#dbeafe',
       border: '#1d4ed8',
-      imgUrl: null,
+      imgUrl: 'assets/objects/player.png',
       alt: '自機'
     },
     goal: {
@@ -24,7 +24,7 @@
       color: '#059669',
       bg: '#d1fae5',
       border: '#047857',
-      imgUrl: null,
+      imgUrl: 'assets/objects/goal.png',
       alt: 'ゴール'
     },
     rock: {
@@ -33,7 +33,7 @@
       color: '#475569',
       bg: '#cbd5e1',
       border: '#334155',
-      imgUrl: null,
+      imgUrl: 'assets/objects/rock.png',
       alt: '岩'
     },
     key: {
@@ -42,7 +42,7 @@
       color: '#b45309',
       bg: '#fef08a',
       border: '#d97706',
-      imgUrl: null,
+      imgUrl: 'assets/objects/key.png',
       alt: '鍵'
     },
     wall: {
@@ -51,7 +51,7 @@
       color: '#57534e',
       bg: '#a8a29e',
       border: '#44403c',
-      imgUrl: null,
+      imgUrl: 'assets/objects/wall.png',
       alt: '壁'
     },
     bridgeItem: {
@@ -78,7 +78,7 @@
       color: '#059669',
       bg: '#ecfdf5',
       border: '#10b981',
-      imgUrl: null,
+      imgUrl: 'assets/objects/doorOpen.png',
       alt: '開いた扉'
     },
     car: {
@@ -96,7 +96,7 @@
       color: '#92400e',
       bg: '#fef3c7',
       border: '#d97706',
-      imgUrl: null,
+      imgUrl: 'assets/objects/sign.png',
       alt: '看板'
     },
     signal: {
@@ -186,7 +186,7 @@
       color: '#1d4ed8',
       bg: '#bfdbfe',
       border: '#1e3a8a',
-      imgUrl: null,
+      imgUrl: 'assets/objects/turret.png',
       alt: '反撃砲'
     },
     pillow: {
@@ -381,6 +381,66 @@
   };
 
   /**
+   * 許可されたローカル相対パスのみ img.src へ設定する（Defense-in-Depth）
+   */
+  const SAFE_IMG_URL_RE = /^assets\/objects\/[a-zA-Z0-9_-]+\.(png|webp|jpg|jpeg)$/;
+
+  Object.keys(DEFINITIONS).forEach(function (k) {
+    Object.freeze(DEFINITIONS[k]);
+  });
+  Object.freeze(DEFINITIONS);
+
+  /**
+   * 仮オブジェクト（■＋ラベル）を描画する（画像未設定／読込失敗時フォールバック）
+   */
+  function renderFallbackPlaceholder(el, def) {
+    el.classList.remove('has-sprite');
+    el.innerHTML = '';
+    el.style.color = def.color;
+    el.style.backgroundColor = def.bg;
+    el.style.borderColor = def.border;
+
+    const sym = document.createElement('span');
+    sym.className = 'obj-symbol';
+    sym.textContent = def.symbol;
+
+    const lbl = document.createElement('span');
+    lbl.className = 'obj-label';
+    lbl.textContent = def.label;
+
+    el.appendChild(sym);
+    el.appendChild(lbl);
+  }
+
+  /**
+   * スプライト画像（読込失敗時は仮表示へ自動フォールバック）を描画する
+   */
+  function renderAssetContent(el, key, def) {
+    el.innerHTML = '';
+    const safeUrl =
+      typeof def.imgUrl === 'string' && SAFE_IMG_URL_RE.test(def.imgUrl) ? def.imgUrl : '';
+    if (safeUrl) {
+      el.classList.add('has-sprite');
+      el.style.color = '';
+      el.style.backgroundColor = 'transparent';
+      el.style.borderColor = 'transparent';
+      const img = document.createElement('img');
+      img.src = safeUrl;
+      img.alt = def.alt;
+      img.decoding = 'async';
+      img.className = 'game-obj-img';
+      img.onerror = function () {
+        img.onerror = null;
+        if (el.dataset.asset !== key || img.parentNode !== el) return;
+        renderFallbackPlaceholder(el, def);
+      };
+      el.appendChild(img);
+    } else {
+      renderFallbackPlaceholder(el, def);
+    }
+  }
+
+  /**
    * 定義から DOM 要素を生成するヘルパー
    */
   function createElement(key, opts) {
@@ -399,30 +459,7 @@
     const el = document.createElement('div');
     el.className = 'game-obj obj-' + key + (options.extraClass ? ' ' + options.extraClass : '');
     el.dataset.asset = key;
-
-    if (def.imgUrl) {
-      const img = document.createElement('img');
-      img.src = def.imgUrl;
-      img.alt = def.alt;
-      img.className = 'game-obj-img';
-      el.appendChild(img);
-    } else {
-      el.style.color = def.color;
-      el.style.backgroundColor = def.bg;
-      el.style.borderColor = def.border;
-
-      const sym = document.createElement('span');
-      sym.className = 'obj-symbol';
-      sym.textContent = def.symbol;
-
-      const lbl = document.createElement('span');
-      lbl.className = 'obj-label';
-      lbl.textContent = def.label;
-
-      el.appendChild(sym);
-      el.appendChild(lbl);
-    }
-
+    renderAssetContent(el, key, def);
     return el;
   }
 
@@ -433,32 +470,7 @@
     const def = Object.prototype.hasOwnProperty.call(DEFINITIONS, key) ? DEFINITIONS[key] : null;
     if (!el || !def) return;
     el.dataset.asset = key;
-    el.innerHTML = '';
-
-    if (def.imgUrl) {
-      const img = document.createElement('img');
-      img.src = def.imgUrl;
-      img.alt = def.alt;
-      img.className = 'game-obj-img';
-      el.style.backgroundColor = 'transparent';
-      el.style.borderColor = 'transparent';
-      el.appendChild(img);
-    } else {
-      el.style.color = def.color;
-      el.style.backgroundColor = def.bg;
-      el.style.borderColor = def.border;
-
-      const sym = document.createElement('span');
-      sym.className = 'obj-symbol';
-      sym.textContent = def.symbol;
-
-      const lbl = document.createElement('span');
-      lbl.className = 'obj-label';
-      lbl.textContent = def.label;
-
-      el.appendChild(sym);
-      el.appendChild(lbl);
-    }
+    renderAssetContent(el, key, def);
   }
 
   CodeQuest.Assets = {

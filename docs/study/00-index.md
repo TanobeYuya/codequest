@@ -10,6 +10,7 @@ flowchart TD
     HTML --> Boot["js/boot.js (外部ブートローダー)"]
     Boot --> CSS["css/style.css (CSS3 / レイアウト / アニメーション)"]
     Boot --> Assets["js/assets.js (見た目定義)"]
+    Assets --> ObjImg["assets/objects/*.png (透過ドット絵8種+)"]
     Boot --> Sound["js/sound.js (Web Audio SEエンジン)"]
     Boot --> Score["js/score.js (スコア計算 / ランキング)"]
     Boot --> Puzzles["data/puzzles.js (チュートリアル＋1周目18問)"]

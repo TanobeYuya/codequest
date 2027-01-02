@@ -57,13 +57,15 @@
       {
         id: 'key-swap',
         title: '岩を鍵に書き換える',
-        desc: '岩の HTML で src="key.png" に変えて鍵を取り、扉を開ける。',
+        achievement: 'はじめての錬金術',
+        desc: 'img タグの src 属性は、どの画像ファイルを読み込んで表示するかを指定する HTML 属性です。岩の画像パスを key.png に書き換えることで鍵が出現し、拾って扉を開けられます。',
         codeHint: '<img src="key.png">'
       },
       {
         id: 'door-vanish',
         title: '扉を存在ごと消去する',
-        desc: '扉の CSS で display: none; を指定して扉そのものを消す。',
+        achievement: '鍵より先に扉を消した人',
+        desc: 'display: none; は、要素を画面の描画だけでなくレイアウト・当たり判定からも完全に取り除く CSS です。施錠された扉に指定すれば鍵を探す手順ごと省略し、扉を消してそのまま進めます。',
         codeHint: 'display: none;'
       }
     ],
@@ -75,7 +77,7 @@
       hints: [
         'まずは右のインスペクタで「岩」または「扉」を選んでみよう。',
         '岩の HTML で src を "key.png" に変えるか、扉の CSS で display: none; にしてみよう（opacity: 0 は透明になるだけ）。',
-        'Normal/Hard は「反映」を押してから、WASD / 十字キーで鍵を取ってゴール（G）へ進もう！'
+        'Normal/Hard は「できた！」を押してから、WASD / 十字キーで鍵を取ってゴール（G）へ進もう！'
       ],
       objects: [
         {
@@ -214,19 +216,22 @@
         {
           id: 'key-swap',
           title: '岩の画像を鍵に差し替え',
-          desc: '岩の <img src="key.png"> で鍵を生成して扉を開ける。',
+          achievement: '岩を鍵に変えた錬金術師',
+          desc: 'img タグの src 属性は、表示する画像データの中身を指定する HTML 属性です。岩（rock.png）を鍵（key.png）に差し替えるとアイテムの正体そのものが変わり、扉を開けられるようになります。',
           codeHint: '<img src="key.png">'
         },
         {
           id: 'door-unlock',
           title: '扉の disabled を解除',
-          desc: '扉 HTML の <button> から disabled 属性を外して開錠する。',
+          achievement: '鍵穴無視のデジタル解錠',
+          desc: 'disabled は、ボタンなどの操作部品を押せない（無効）状態にする HTML 属性です。扉の <button> からこの属性を外すだけでロックが外れ、鍵がなくても扉を開けられるようになります。',
           codeHint: '<button>開錠</button>'
         },
         {
           id: 'door-vanish',
           title: '扉を display: none で消去',
-          desc: '扉の CSS に display: none; を指定して扉を消す。',
+          achievement: '開けるのが面倒で壁ごと撤去',
+          desc: 'display: none; は、要素の見た目とレイアウト上の存在そのものを完全に消去する CSS です。透明にする opacity と違い当たり判定も消えるため、扉に指定すれば素通りしてゴールへ進めます。',
           codeHint: 'display: none;'
         }
       ],
@@ -388,19 +393,22 @@
         {
           id: 'font-size',
           title: '文字サイズで巨大化架橋',
-          desc: '横棒「ー」を font-size: 220px; で巨大化して橋を架ける。',
+          achievement: '巨大フォントの建築家',
+          desc: 'font-size は、テキスト文字の大きさを指定する CSS プロパティです。横棒「ー」の文字サイズを 220px まで大きくすることで横幅が谷を越えるサイズになり、そのまま橋として渡れます。',
           codeHint: 'font-size: 220px;'
         },
         {
           id: 'repeat-chars',
           title: '横棒を増やして架橋',
-          desc: 'HTML の文字列を「ーーーーーーー」に増やして橋を伸ばす。',
+          achievement: '力で伸ばした長音記号',
+          desc: 'HTML のテキスト内容は、画面上にそのまま文字列として描画されます。CSS をいじらなくても横棒「ー」を複数並べるだけで物理的に横へ伸び、深い谷の対岸まで届く橋が完成します。',
           codeHint: '<span class="bridge">ーーーーーーー</span>'
         },
         {
           id: 'scale-x',
           title: '横スケールで引き伸ばし',
-          desc: '横棒「ー」を transform: scaleX(10); で横に引き伸ばす。',
+          achievement: '1文字を10倍にした魔術師',
+          desc: 'transform: scaleX(...) は、要素の見た目を横方向に拡大・縮小する CSS です。1 文字の横棒「ー」を 10 倍に引き伸ばすことで、文字サイズを変えずに谷を渡り切る長さへ広げられます。',
           codeHint: 'transform: scaleX(10);'
         }
       ],
@@ -512,19 +520,22 @@
         {
           id: 'close-div',
           title: '</div> で正しく閉じる',
-          desc: '壁タグの閉じ忘れを </div> に修正して通路を分離する。',
+          achievement: '閉じタグを忘れない優等生',
+          desc: 'HTML の終了タグ（</div>）は「その要素の範囲はここで終わり」とブラウザへ伝える記号です。閉じ忘れを直すことで壁に巻き込まれていた通路が独立して解放され、通れるようになります。',
           codeHint: '<div class="wall">壁</div>'
         },
         {
           id: 'tag-match',
           title: '別タグで開始・終了を統一',
-          desc: '壁を <section>...</section> 等の一致するタグ対に書き換えて分離する。',
+          achievement: 'section に乗り換えた救出劇',
+          desc: 'HTML は開始タグと終了タグの組が一致して初めて 1 つの要素として正しく区切られます。<section>...</section> のように対になるタグへ揃えることで、壁と通路の親子構造が解消されます。',
           codeHint: '<section class="wall">壁</section>'
         },
         {
           id: 'wall-vanish',
           title: '分離した壁ごと消去',
-          desc: '壁タグを閉じて通路を救出したうえで .wall { display: none; } にする。',
+          achievement: '救出したついでに壁を解体',
+          desc: 'display: none; は、要素を画面・レイアウト・当たり判定から消去する CSS です。先にタグを閉じて通路を切り離してから壁へ指定することで、通路を巻き込まずに壁だけを消せます。',
           codeHint: '.wall { display: none; }'
         }
       ],
@@ -637,19 +648,22 @@
         {
           id: 'fix-signal',
           title: '三色信号を修理して停止',
-          desc: '.lamp-red を background-color: red;、.lamp-blue を gray にして車を止める。',
+          achievement: '模範的な交通整理係',
+          desc: 'background-color は、要素の背景色を変更する CSS プロパティです。信号機の赤ランプを red、点灯中の青ランプを gray（消灯）へ直すことで赤信号として認識され、車列がピタッと止まります。',
           codeHint: 'background-color: red;'
         },
         {
           id: 'car-vanish',
           title: '車列を display: none で消去',
-          desc: '車列の CSS を display: none; にして道路を空にする。',
+          achievement: '道路を貸し切りにした豪傑',
+          desc: 'display: none; は、要素を描画だけでなくレイアウトや当たり判定からも消し去る CSS です。信号修理の代わりに車列そのものへ指定することで、走行する車が消えて安全に横断できます。',
           codeHint: '.car-lane { display: none; }'
         },
         {
           id: 'car-soft',
           title: '車を枕・羽根へ差し替え',
-          desc: '車の HTML で src="pillow.png" に変えてぶつかっても無害にする。',
+          achievement: '暴走車を寝具に変えた男',
+          desc: 'img タグの src 属性は、どの画像ファイルを読み込むかを指定する HTML 属性です。車の画像を pillow.png（枕）や feather.png（羽根）に差し替えると無害なクッションになり、当たっても弾かれません。',
           codeHint: '<img src="pillow.png">'
         }
       ],
@@ -800,19 +814,22 @@
         {
           id: 'comment-out',
           title: 'HTMLコメントで封印',
-          desc: '<!-- ... --> でトゲ罠のHTMLをコメントアウトして無効化する。',
+          achievement: '<!-- なかったことにする術 -->',
+          desc: 'HTML コメント（<!-- ... -->）は、囲んだ部分をブラウザに無視させて描画・処理対象から外すための記述です。トゲ罠のタグをまるごとコメントで囲めば、消さずに一時封印して通れます。',
           codeHint: '<!-- <div class="trap">トゲ</div> -->'
         },
         {
           id: 'vanish',
           title: 'display: none で消去',
-          desc: 'CSS で display: none; を指定してトゲを消す。',
+          achievement: '危険物を丸ごとデリート',
+          desc: 'display: none; は、要素を画面表示だけでなく空間や当たり判定からも完全に取り除く CSS です。トゲ罠自体に指定すれば物理的な障害が消え、まっすぐゴールへ進めます。',
           codeHint: 'display: none;'
         },
         {
           id: 'shrink',
           title: 'scale(0) で極小化',
-          desc: 'transform: scale(0); でトゲを極小サイズにして無力化する。',
+          achievement: 'ミクロの世界へご招待',
+          desc: 'transform: scale(0); は、要素の描画サイズを縦横ともに 0 倍まで縮小する CSS です。通路を塞いでいたトゲを極小サイズまで縮めることで無害化し、安全に通り抜けられるようになります。',
           codeHint: 'transform: scale(0);'
         }
       ],
@@ -824,7 +841,7 @@
         hints: [
           'トゲ罠の HTML タブと CSS タブの両方を見てみよう。',
           'HTML コメント <!-- ... --> で要素を無効化できるほか、CSS の消去・縮小も有効だ。',
-          '<!-- <div class="trap">トゲ</div> --> ／ display: none; ／ transform: scale(0); のいずれかを反映しよう。'
+          '<!-- <div class="trap">トゲ</div> --> ／ display: none; ／ transform: scale(0); のいずれかで「できた！」を押そう。'
         ],
         evaluate: function (vals, helpers) {
           const html = vals['trap:html'] || '';
@@ -932,19 +949,22 @@
         {
           id: 'enable-btn',
           title: 'スイッチの disabled を削除',
-          desc: '<button> から disabled 属性を取り除いてゲートを開ける。',
+          achievement: '正規ルートで開門手続き',
+          desc: 'disabled は、ボタン要素をクリック・操作できないロック状態にする HTML 属性です。スイッチの <button> からこの属性を削除すると押せる状態に戻り、連動する鉄格子ゲートが開きます。',
           codeHint: '<button>ゲートを開く</button>'
         },
         {
           id: 'gate-lift',
           title: 'translateY でゲートを持ち上げ',
-          desc: 'ゲートの CSS に transform: translateY(-160px); を指定して上へ退かす。',
+          achievement: '力業のシャッター上げ',
+          desc: 'transform: translateY(-160px); は、要素の見た目を垂直方向（マイナスは上）へ平行移動させる CSS です。スイッチを直さなくてもゲートを上へ押し上げれば、下が空いて通過できます。',
           codeHint: 'transform: translateY(-160px);'
         },
         {
           id: 'gate-vanish',
           title: 'ゲートを display: none で消去',
-          desc: 'ゲートに display: none; を指定して消してしまう。',
+          achievement: 'セキュリティを根本から削除',
+          desc: 'display: none; は、要素の描画とレイアウト上の存在そのものを完全削除する CSS です。鉄格子ゲートそのものに指定すると障害物が消滅し、スイッチなしでゴールへ進めます。',
           codeHint: 'display: none;'
         }
       ],
@@ -1086,19 +1106,22 @@
         {
           id: 'flex-end',
           title: 'justify-content: flex-end で右寄せ',
-          desc: 'トラックを display: flex; justify-content: flex-end; にして箱を右端へ寄せる。',
+          achievement: 'Flexbox の優等生',
+          desc: 'display: flex; と justify-content: flex-end; は、親コンテナ内の子要素を横方向の右端へ揃える CSS です。トラックに指定することで木箱が右端スイッチの上へ運ばれ、扉が開きます。',
           codeHint: 'display: flex; justify-content: flex-end;'
         },
         {
           id: 'row-reverse',
           title: 'flex-direction: row-reverse で反転',
-          desc: 'display: flex; flex-direction: row-reverse; で並び順を右起点にする。',
+          achievement: '逆転の発想でスイッチON',
+          desc: 'flex-direction: row-reverse; は、Flexbox の横方向の並び起点を通常の左から右へ反転させる CSS です。箱が右端を起点に配置されるため、スイッチを押して道が開きます。',
           codeHint: 'display: flex; flex-direction: row-reverse;'
         },
         {
           id: 'margin-auto',
           title: '箱の margin-left: auto で押し出し',
-          desc: 'Flexコンテナ内の箱に margin-left: auto; を付けて右端へ押し出す。',
+          achievement: '余白で押すプロフェッショナル',
+          desc: 'margin-left: auto; は、Flex コンテナ内の子要素で左側の余白を自動で最大まで確保する CSS です。左に余白が吸収された結果、木箱が右端のスイッチまでぐいっと押し出されます。',
           codeHint: 'margin-left: auto;'
         }
       ],
@@ -1235,19 +1258,22 @@
         {
           id: 'overflow-hidden',
           title: '水槽を overflow: hidden で堰き止め',
-          desc: '親の水槽に overflow: hidden;（または clip）を設定して溢れを止める。',
+          achievement: '枠内厳守のダム職人',
+          desc: 'overflow: hidden; は、親ボックスの枠からはみ出した子要素の表示を切り取って隠す CSS です。水槽に指定すると溢れ出た濁流が枠外に出られなくなり、通路の浸水を止められます。',
           codeHint: 'overflow: hidden;'
         },
         {
           id: 'water-vanish',
           title: '濁流を display: none で消去',
-          desc: '濁流要素に display: none; を指定して消す。',
+          achievement: '水ごと無かったことにする術',
+          desc: 'display: none; は、要素を画面上からもレイアウトや当たり判定からも完全に取り除く CSS です。溢れている濁流そのものに指定すると水害がまるごと消滅し、安全に通り抜けられます。',
           codeHint: '.water { display: none; }'
         },
         {
           id: 'water-drain',
           title: '濁流の height: 0px で干上がらせる',
-          desc: '濁流の高さを height: 0px; にして通路から水を引く。',
+          achievement: '緊急排水ポンプ稼働',
+          desc: 'height は、要素の縦の高さを決める CSS プロパティです。濁流の高さを 0px に縮めることで水面の広がりそのものがなくなり、通路から溢れていた水がきれいに引いて通れます。',
           codeHint: 'height: 0px;'
         }
       ],
@@ -1380,19 +1406,22 @@
         {
           id: 'flex-gap',
           title: 'gap でトゲの間隔を広げる',
-          desc: '親に display: flex; gap: 56px; を指定して通れる隙間を作る。',
+          achievement: 'ちょうどいい距離感の達人',
+          desc: 'gap は、Flexbox や Grid に並んだ子要素同士の「間」に余白を作るための CSS です。トゲの親コンテナに gap: 56px; を指定するとトゲ同士が離れ、中央に安全に通れる隙間ができます。',
           codeHint: 'display: flex; gap: 56px;'
         },
         {
           id: 'space-between',
           title: 'justify-content: space-between で両端分離',
-          desc: 'トゲを上下の端へ離して中央に安全な通路を作る。',
+          achievement: 'トゲを真っ二つに割るモーセ',
+          desc: 'justify-content: space-between; は、先頭と末尾の子要素を両端に配置し、残りのスペースを間に均等に空ける CSS です。上下の端へトゲが追いやられ、真ん中に広い安全通路が生まれます。',
           codeHint: 'justify-content: space-between;'
         },
         {
           id: 'spikes-vanish',
           title: 'トゲ列を display: none で消去',
-          desc: 'トゲ列そのものを display: none; で消してしまう。',
+          achievement: '隙間を測るのが面倒だった人',
+          desc: 'display: none; は、要素の見た目だけでなくレイアウトや当たり判定ごと完全消去する CSS です。隙間調整をしなくてもトゲ列そのものを消せば、通路を気にせず渡り切れます。',
           codeHint: 'display: none;'
         }
       ],
@@ -1490,19 +1519,22 @@
         {
           id: 'key-front',
           title: '鍵の z-index を手前へ',
-          desc: '鍵に position: relative; z-index: 20; を指定して壁より手前に出す。',
+          achievement: '裏方から表舞台へ大抜擢',
+          desc: 'z-index は、重なった要素のうちどれを手前に描くかを数値で決める CSS（position 指定時に有効）です。鍵の値を壁より大きくすると壁の裏から表へ飛び出し、そのまま拾えるようになります。',
           codeHint: 'position: relative; z-index: 20;'
         },
         {
           id: 'wall-back',
           title: '壁の z-index を奥へ下げる',
-          desc: '壁の z-index を -1 にして鍵より奥へ下げる。',
+          achievement: '壁を地下送りにする職人',
+          desc: 'z-index: -1; は、要素の重なり順を基準（0）より奥へ下げる CSS です。覆いかぶさっていた石壁を奥へ追いやることで、背後に埋まっていた鍵が自然と表に現れて取得できます。',
           codeHint: 'z-index: -1;'
         },
         {
           id: 'wall-vanish',
           title: '石壁を display: none で消去',
-          desc: '石壁を display: none; で消して鍵をむき出しにする。',
+          achievement: '発掘調査を爆破で短縮',
+          desc: 'display: none; は、要素を画面・レイアウト・当たり判定のすべてから消し去る CSS です。邪魔な石壁ごと世界から消してしまえば、奥の鍵がむき出しになってすぐ手に入ります。',
           codeHint: '.wall { display: none; }'
         }
       ],
@@ -1629,19 +1661,22 @@
         {
           id: 'rotate-90',
           title: 'rotate(90deg) で回転起立',
-          desc: 'transform: rotate(90deg); でハシゴを時計回りに立てる。',
+          achievement: '90度ピタリの梯子職人',
+          desc: 'transform: rotate(90deg); は、要素を時計回りに 90 度回転させて描画する CSS です。地面に倒れていた横長のハシゴを垂直に立てられるため、高い崖の上まで登れるようになります。',
           codeHint: 'transform: rotate(90deg);'
         },
         {
           id: 'rotate-neg90',
           title: 'rotate(-90deg) で逆回転起立',
-          desc: 'transform: rotate(-90deg); で反時計回りに立てる。',
+          achievement: 'あえて逆回転のこだわり派',
+          desc: 'transform: rotate(-90deg); は、マイナスの角度指定で要素を反時計回りに 90 度回転させる CSS です。どちら回りでも横倒しのハシゴは垂直に立つため、崖上へのルートが開通します。',
           codeHint: 'transform: rotate(-90deg);'
         },
         {
           id: 'tall-height',
           title: 'height: 150px で縦に伸ばす',
-          desc: 'ハシゴ自体の高さを height: 150px; にして崖上まで届かせる。',
+          achievement: '回さずに伸ばした天才肌',
+          desc: 'height は、要素の縦方向の長さを決める CSS プロパティです。回転させなくてもハシゴの高さを 150px まで縦に伸ばせば地面から崖の上までしっかり届き、そのまま登って進めます。',
           codeHint: 'height: 150px;'
         }
       ],
@@ -1734,19 +1769,22 @@
         {
           id: 'round-roll',
           title: 'border-radius: 50% で丸めて転がす',
-          desc: '岩の角を丸めて坂道を転がり落とし、スイッチを押す。',
+          achievement: '角を丸くする丸め職人の鑑',
+          desc: 'border-radius: 50%; は、要素の四隅を最大まで丸めて正円（または楕円）にする CSS です。角張って引っかかっていた大岩が丸くなることで坂を転がり落ち、スイッチを押して扉が開きます。',
           codeHint: 'border-radius: 50%;'
         },
         {
           id: 'translate-x',
           title: 'transform: translateX でスライド',
-          desc: '岩を横方向に 160px 平行移動してスイッチに乗せる。',
+          achievement: '丸めずに水平輸送するプロ',
+          desc: 'transform: translateX(160px); は、要素の見た目を横方向（プラスは右）へ平行移動する CSS です。岩を丸めなくても右へ 160px ずらすことでスイッチへ直接乗せられ、ロックが解けます。',
           codeHint: 'transform: translateX(160px);'
         },
         {
           id: 'margin-push',
           title: 'margin-left で押し込む',
-          desc: '左余白を 160px 広げて岩をスイッチまで押す。',
+          achievement: '余白で岩を押す怪力プログラマー',
+          desc: 'margin-left は、要素の外側・左にどれだけの余白を空けるか指定する CSS です。左側に 160px の余白を作ることで岩全体が右へ押し出され、そのままスイッチが押されて開通します。',
           codeHint: 'margin-left: 160px;'
         }
       ],
@@ -1837,19 +1875,22 @@
         {
           id: 'type-text',
           title: 'type="text" で伏せ字を解除',
-          desc: '端末の type を text にして暗証番号を確認し、金庫へ入力して開錠する。',
+          achievement: 'DevTools気分のカンニング成功',
+          desc: 'input タグの type="password" は入力内容を「••••」の伏せ字にして隠すだけの HTML 属性です。type="text" に書き換えると内部の value（暗証番号）がそのまま見え、金庫を正規解錠できます。',
           codeHint: '<input type="text" value="4829" readonly>'
         },
         {
           id: 'vault-vanish',
           title: '金庫扉を display: none で消去',
-          desc: '金庫扉自体に display: none; を指定して物理的に消去する。',
+          achievement: '金庫破りの現代っ子',
+          desc: 'display: none; は、要素を描画・レイアウト・当たり判定のすべてから消し去る CSS です。暗証番号を調べる代わりに金庫扉ごと消去すれば、最初から開いていたかのように通過できます。',
           codeHint: '.vault { display: none; }'
         },
         {
           id: 'vault-shrink',
           title: '金庫扉を scale(0) で極小化',
-          desc: '金庫扉に transform: scale(0); を指定して通り抜けられるようにする。',
+          achievement: '重厚金庫をキーホルダー化',
+          desc: 'transform: scale(0); は、要素のサイズを 0 倍まで縮小して表示する CSS です。頑丈な金庫扉を極小サイズまで縮めれば物理的に進路を塞げなくなり、安全にゴールへ通り抜けられます。',
           codeHint: 'transform: scale(0);'
         }
       ],
@@ -2028,19 +2069,22 @@
         {
           id: 'nowrap',
           title: 'white-space: nowrap で 1 行化',
-          desc: '自動折り返しを止めて谷の向こう岸まで 1 本で架橋する。',
+          achievement: '折り返し絶対許さぬ橋守',
+          desc: 'white-space: nowrap; は、ボックス端でテキストが自動改行されるのを禁止し 1 行に保ち続ける CSS です。折れて垂れ下がっていた橋の部品を真っすぐ横へ伸ばし、対岸までしっかり繋げられます。',
           codeHint: 'white-space: nowrap;'
         },
         {
           id: 'wide-width',
           title: 'width: 220px で幅を拡張',
-          desc: '橋コンテナ自体の幅を広げて対岸まで届かせる。',
+          achievement: '定規で測った幅拡張工事',
+          desc: 'width は、要素の横幅を直接数値で指定する CSS プロパティです。狭すぎて改行が起きていた橋コンテナ自体を 220px に広げることで中身が横に収まり、谷を渡り切れる橋になります。',
           codeHint: 'width: 220px;'
         },
         {
           id: 'scale-x',
           title: 'transform: scaleX(3.5) で横伸長',
-          desc: '橋を横方向に引き伸ばして谷を覆う。',
+          achievement: 'ゴムゴムの横伸ばし架橋',
+          desc: 'transform: scaleX(3.5); は、要素の横幅の見た目だけを 3.5 倍に引き伸ばす CSS です。元のコンテナ幅が狭いままでも水平方向へ大きく伸びるため、向こう岸まで届く足場が完成します。',
           codeHint: 'transform: scaleX(3.5);'
         }
       ],
@@ -2135,19 +2179,22 @@
         {
           id: 'pointer-none',
           title: 'pointer-events: none で透過',
-          desc: 'ガラス膜のクリック判定だけをすり抜けさせて開門ボタンを押す。',
+          achievement: '透明な邪魔者を完全スルー',
+          desc: 'pointer-events: none; は、クリックやタップ等の操作判定を要素が受け取らず背後へ通過させる CSS です。上に覆い被さるガラス膜に指定すると、その下の開門ボタンを直接押せるようになります。',
           codeHint: 'pointer-events: none;'
         },
         {
           id: 'glass-vanish',
           title: 'display: none で膜を消去',
-          desc: 'ガラス膜そのものを存在ごと消してから開門ボタンを押す。',
+          achievement: 'ガラスを割らずに消去完了',
+          desc: 'display: none; は、要素の描画・レイアウト・操作判定をまとめて取り除く CSS です。透明なガラス膜そのものを存在ごと消し去れば邪魔者がいなくなり、開門ボタンを押して進めます。',
           codeHint: 'display: none;'
         },
         {
           id: 'layer-behind',
           title: 'z-index で膜を奥へ退避',
-          desc: 'ガラス膜をボタンより後ろ（z-index: 1）へ下げてボタンを押す。',
+          achievement: 'バックヤード送りの達人',
+          desc: 'z-index は、重なった要素の表示・クリック優先順位を決める CSS（position 指定時に有効）です。ガラス膜の値をボタンより小さくして奥へ下げることで、ボタンが最前面に出て押せるようになります。',
           codeHint: 'position: relative; z-index: 1;'
         }
       ],
@@ -2159,7 +2206,7 @@
         hints: [
           '開門ボタンの手前に透明な膜が重なっていて、クリックが届かない。',
           'pointer-events: none; なら見た目があってもクリックがすり抜ける（display: none; / z-index: 1; も可）。',
-          'ガラス膜を透過・消去・奥へ下げて反映したら、ステージ上の「開門ボタン」をクリックしよう！'
+          'ガラス膜を透過・消去・奥へ下げて「できた！」を押したら、ステージ上の「開門ボタン」をクリックしよう！'
         ],
         evaluate: function (vals, helpers) {
           const css = helpers.extractCss(vals['glassCover:css'] || '');
@@ -2264,19 +2311,22 @@
         {
           id: 'id-selector',
           title: 'IDセレクタ（#gate-lock）で上書き',
-          desc: '#gate-lock に background-color: green; を指定して詳細度勝負に勝つ。',
+          achievement: '詳細度バトルの正当勝者',
+          desc: 'CSS はセレクタの「詳細度（ID > クラス > タグ）」が高い指定が優先される仕組みです。既存のクラス指定よりも強い #gate-lock で green を指定することで、赤ロックを確実に緑へ上書きできます。',
           codeHint: '#gate-lock { background-color: green; }'
         },
         {
           id: 'id-class-combo',
           title: '複合セレクタで最優先指定',
-          desc: '#gate-lock.lock-box でさらに高い詳細度にして確実に緑へ上書きする。',
+          achievement: '念には念を重ねる慎重派',
+          desc: '#gate-lock.lock-box のように ID とクラスを組み合わせると、単独の ID 指定よりもさらに高い詳細度になります。他の競合ルールに絶対に負けずに green を適用し、ロックを解除できます。',
           codeHint: '#gate-lock.lock-box { background-color: green; }'
         },
         {
           id: 'wall-vanish',
           title: '封鎖壁を display: none で消去',
-          desc: 'ロックされた封鎖壁そのものを消去してゴールへ進む。',
+          achievement: '詳細度？知らない子ですね',
+          desc: 'display: none; は、要素を画面・レイアウト・当たり判定から完全に取り除く CSS です。優先順位の勝負に悩まなくても封鎖壁そのものを消去すれば、そのままゴールへ進めます。',
           codeHint: '.lock-wall { display: none; }'
         }
       ],
@@ -2413,19 +2463,22 @@
         {
           id: 'border-box',
           title: 'box-sizing: border-box で内包',
-          desc: 'padding と border を width の内側に含めて 50% × 2 を 1 行に収める。',
+          achievement: '実務の鉄則 border-box',
+          desc: 'box-sizing: border-box; は、padding と border を width の計算の内側に含める CSS です。標準（content-box）だと 50%＋余白で 100% を超えて崩れる 2 枚の足場が、1 行にピッタリ収まり渡れます。',
           codeHint: 'box-sizing: border-box; width: 50%;'
         },
         {
           id: 'shrink-width',
           title: 'width を 30% 以下へ縮小',
-          desc: 'content-box のままでも余白込みで合計 100% 以下に収める。',
+          achievement: '引き算で収める堅実エンジニア',
+          desc: 'content-box では「width＋padding＋border」の合計が要素全体の幅になります。width を 30% 以下に減らせば余白を含めても合計 100% 以内に収まるため、折り返さず 1 行の足場になります。',
           codeHint: 'width: 30%;'
         },
         {
           id: 'zero-padding',
           title: 'padding: 0px で余白を削減',
-          desc: '余計な内側余白を削り、2 枚の足場を横並びに収める。',
+          achievement: '余白を削ってスリム化成功',
+          desc: 'padding は、要素の中身と枠線（border）の間にとる内側の余白を決める CSS です。余計な padding を 0px に減らせば全体幅のはみ出しが解消され、2 枚の足場が横一列に並んで渡れます。',
           codeHint: 'padding: 0px; width: 46%;'
         }
       ],
@@ -2520,19 +2573,22 @@
         {
           id: 'fix-both',
           title: 'position と記述区切りを修正',
-          desc: 'position: relative; と行末セミコロンを直してパネルを手前で緑点灯させる。',
+          achievement: 'バグの連鎖を断つ名探偵',
+          desc: 'z-index は position（relative 等）指定がないと効かず、CSS 宣言の末尾にセミコロン（;）が抜けると次の行まで無効になります。両方を正しく直すことでパネルが手前で緑点灯し、封鎖が開きます。',
           codeHint: 'position: relative; z-index: 20; background-color: green;'
         },
         {
           id: 'cover-vanish',
           title: '遮蔽物を display: none で撤去',
-          desc: '遮蔽物を消しつつ、パネルの色指定を有効にして起動させる。',
+          achievement: '邪魔なカバーは断捨離',
+          desc: 'display: none; は、要素を画面・レイアウト・当たり判定のすべてから取り除く CSS です。パネルを塞ぐ遮蔽物を消しつつ、パネル末尾のセミコロンを補って緑指定を有効にすることで起動盤が稼働して道が開きます。',
           codeHint: '.cover { display: none; }'
         },
         {
           id: 'wall-vanish',
           title: '封鎖壁を display: none で消去',
-          desc: '封鎖壁そのものを存在ごと消去してゴールへ進む。',
+          achievement: 'デバッグの先にあった近道',
+          desc: 'display: none; は、要素そのものを画面と当たり判定から完全削除する CSS です。複合バグのパネルを修理しなくても封鎖壁自体を消去すれば、ゴールまでの直線ルートをそのまま通過できます。',
           codeHint: '.lock-wall { display: none; }'
         }
       ],
