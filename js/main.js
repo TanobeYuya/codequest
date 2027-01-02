@@ -1,5 +1,5 @@
 /**
- * CodeQuest（仮） v0.28
+ * CodeQuest（仮） v0.29
  * --------------------------------------------------------------------
  * - シナリオ：ダイアゴナルラン 10F → 1F 脱出（Undertale 風ドット絵紙芝居＋Web Audio SE）
  * - 構成：層別ランダム 9パズル（基礎10F〜8F → 応用7F〜5F → 実務4F〜2F）＋1F 講師陣最終実技
@@ -184,7 +184,7 @@
     'word-break': true
   });
 
-  const UNSAFE_CSS_VALUE_RE = /\\|url\s*\(|image-set\s*\(|cross-fade\s*\(|element\s*\(|expression\s*\(|src\s*\(|paint\s*\(|@import|javascript:|vbscript:/i;
+  const UNSAFE_CSS_VALUE_RE = /\\|url\s*\(|image\s*\(|image-set\s*\(|cross-fade\s*\(|element\s*\(|expression\s*\(|src\s*\(|paint\s*\(|@import|javascript:|vbscript:/i;
 
   function applySafeCssDeclarations(el, declStr) {
     if (!el || !declStr) return;
@@ -273,6 +273,7 @@
           if (!Object.prototype.hasOwnProperty.call(SAFE_CSS_PROPS, prop)) return;
           const val = d.slice(ci + 1).replace(/\s*!important\s*$/i, '').trim();
           if (!val || /[\r\n]\s*[a-z-]+\s*:|\s+[a-z][a-z-]+\s*:/i.test(val) || UNSAFE_CSS_VALUE_RE.test(val)) return;
+          if (prop === 'position' && !/^(static|relative|absolute)$/i.test(val)) return;
           order += 1;
           const prev = winners[prop];
           if (!prev || score > prev.score || (score === prev.score && order > prev.order)) {
@@ -449,7 +450,7 @@
       if (el.dataset.asset !== key || el.children.length === 0) {
         Assets.updateElement(el, key);
       } else {
-        const def = Assets.DEFINITIONS[key];
+        const def = Object.prototype.hasOwnProperty.call(Assets.DEFINITIONS, key) ? Assets.DEFINITIONS[key] : null;
         if (def && (!def.imgUrl || !el.classList.contains('has-sprite'))) {
           el.style.color = def.color;
           el.style.backgroundColor = def.bg;
@@ -698,7 +699,7 @@
   // ------------------------------------------------------------------
   const STAGE_TIERS = Object.assign(Object.create(null), {
     htmlcss: {
-      1: ['hc-01-door-key', 'hc-03-unclosed-tag', 'hc-05-comment-trap', 'hc-06-button-gate', 'hc-13-password-vault'],
+      1: ['hc-01-door-key', 'hc-03-unclosed-tag', 'hc-05-comment-trap', 'hc-06-button-gate', 'hc-13-password-vault', 'hc-19-selector-typo', 'hc-20-br-wrap', 'hc-21-list-order', 'hc-22-div-group'],
       2: ['hc-02-bridge-size', 'hc-04-traffic-signal', 'hc-07-flex-switch', 'hc-08-overflow-flood', 'hc-09-gap-spikes', 'hc-14-nowrap-bridge', 'hc-17-border-box-floor'],
       3: ['hc-10-zindex-key', 'hc-11-rotate-ladder', 'hc-12-round-boulder', 'hc-15-pointer-glass', 'hc-16-specificity-lock', 'hc-18-combo-debug']
     },
@@ -1155,11 +1156,21 @@
       tab.template.forEach(function (part) {
         if (part && typeof part === 'object' && part.id) {
           targetStore.slotValues[key][part.id] = part.initial;
-          targetStore.shuffledOptions[key][part.id] = shuffleArray(part.options);
+          let opts = Array.isArray(part.options) ? part.options.slice() : [];
+          if (state.difficulty === 'hard' && Array.isArray(part.hardOptions)) {
+            part.hardOptions.forEach(function (extra) {
+              if (opts.indexOf(extra) < 0) opts.push(extra);
+            });
+          }
+          targetStore.shuffledOptions[key][part.id] = shuffleArray(opts);
         }
       });
-      if (state.difficulty !== 'hard') {
-        targetStore.values[key] = Inspector.buildCodeFromTemplate(tab, targetStore.slotValues[key]);
+      if (state.difficulty !== 'easy') {
+        targetStore.values[key] = Inspector.buildCodeFromTemplate(
+          tab,
+          targetStore.slotValues[key],
+          state.difficulty
+        );
       }
     }
     targetStore.shuffledChoices[key] = shuffleArray(tab.choices || []);
@@ -1447,6 +1458,7 @@
     img.decoding = 'async';
     img.src = 'assets/story/' + safeScene + '.jpg';
     img.onerror = function () {
+      img.onerror = null;
       if (img.parentNode !== mount) return;
       renderStorySceneSvg(safeScene);
     };
@@ -1694,16 +1706,42 @@
   // ------------------------------------------------------------------
   // パズル画面（全5メカニクス対応）
   // ------------------------------------------------------------------
+  /**
+   * 背景テーマに応じて、自機が侵入できる Y 座標の上限（壁エリアの手前）を返す。
+   */
+  function getStageWalkableMinY(fd) {
+    if (!fd) return 0;
+    if (fd.puzzle && typeof fd.puzzle.walkableMinY === 'number') {
+      return Math.max(0, Math.min(STAGE_H - PLAYER_H, fd.puzzle.walkableMinY));
+    }
+    const mech = fd.mechanic;
+    const st = fd.sceneType || '';
+    if (
+      mech === 'bridge-valley' ||
+      mech === 'traffic-signal' ||
+      st === 'bs-bridge' ||
+      st === 'border-box-floor' ||
+      st === 'ladder' ||
+      st === 'bs-lift' ||
+      st === 'bs-order'
+    ) {
+      return 0;
+    }
+    // bg-hallway.jpg のガラス壁と床の境目（Y=91px）の手前を自然な立ち位置上限にする
+    return 82;
+  }
+
   function startPuzzleStage(floorData, opts) {
     stopPuzzleLoop();
     clearScheduled();
     hideClearOverlays();
 
     const keepApplies = !!(opts && opts.keepApplies);
+    const minY = getStageWalkableMinY(floorData);
     state.isRunning = false;
     puzzle.floorData = floorData;
     puzzle.px = floorData.puzzle.startPos.x;
-    puzzle.py = floorData.puzzle.startPos.y;
+    puzzle.py = Math.max(minY, floorData.puzzle.startPos.y);
     puzzle.hasKey = false;
     puzzle.doorOpen = false;
     puzzle.glassOpened = false;
@@ -2276,6 +2314,44 @@
       stack.appendChild(cover);
       stack.appendChild(panel);
       wrap.appendChild(stack);
+    } else if (sceneType === 'selector-typo' && obj.id === 'lockGate') {
+      const sg = document.createElement('div');
+      sg.className = 'bg-st-gate';
+      sg.id = 'bg-st-gate';
+      sg.textContent = 'LOCKED';
+      wrap.appendChild(sg);
+    } else if (sceneType === 'br-wrap' && obj.id === 'banner') {
+      const bn = document.createElement('div');
+      bn.className = 'bg-br-banner';
+      bn.id = 'bg-br-banner';
+      bn.textContent = '本日19時から重要ミーティング！全員10F集合！';
+      wrap.appendChild(bn);
+    } else if (sceneType === 'list-order' && obj.id === 'items') {
+      const bx = document.createElement('div');
+      bx.className = 'bg-lo-box';
+      bx.id = 'bg-lo-box';
+      ['PC', '電源', '配線'].forEach(function (t) {
+        const chip = document.createElement('span');
+        chip.className = 'bg-lo-chip';
+        chip.textContent = t;
+        bx.appendChild(chip);
+      });
+      wrap.appendChild(bx);
+    } else if (sceneType === 'div-group' && obj.id === 'cargo') {
+      const room = document.createElement('div');
+      room.className = 'bg-dg-room';
+      room.id = 'bg-dg-room';
+      const grp = document.createElement('div');
+      grp.className = 'bg-dg-group';
+      grp.id = 'bg-dg-group';
+      ['箱A', '箱B'].forEach(function (t) {
+        const item = document.createElement('div');
+        item.className = 'bg-dg-item';
+        item.textContent = t;
+        grp.appendChild(item);
+      });
+      room.appendChild(grp);
+      wrap.appendChild(room);
     } else {
       wrap.appendChild(Assets.createElement(obj.assetKey));
     }
@@ -2744,7 +2820,8 @@
         gateWrap.style.opacity = v.gateMode === 'transparent' ? '0.12' : '1';
       }
       if (gateCard) {
-        gateCard.classList.toggle('is-opened', v.gateMode === 'opened' || v.gateMode === 'lifted');
+        gateCard.classList.toggle('is-opened', v.gateMode === 'opened' || v.gateMode === 'lifted' || v.gateMode === 'slid');
+        gateCard.classList.toggle('is-slid', v.gateMode === 'slid');
         gateCard.textContent = ev.statusLabel || '鉄格子';
       }
     } else if (sceneType === 'flex-switch' || sceneType === 'boulder') {
@@ -2788,6 +2865,7 @@
       const wallWrap = puzzle.objEls.coverWall;
       if (wallWrap) {
         wallWrap.classList.toggle('is-css-hidden', !!v.wallHidden);
+        wallWrap.classList.toggle('is-wall-slid', !!v.wallSlid);
         wallWrap.style.zIndex = v.keyOnTop ? '1' : '6';
       }
       if (keyWrap) {
@@ -2833,8 +2911,16 @@
       if (vaultEl) {
         vaultEl.classList.toggle('is-open', v.vaultMode === 'open');
         vaultEl.classList.toggle('is-shrunk', v.vaultMode === 'shrunk');
+        vaultEl.classList.toggle('is-lifted', v.vaultMode === 'lifted');
         vaultEl.style.opacity = v.vaultMode === 'transparent' ? '0.12' : '1';
-        vaultEl.textContent = v.vaultMode === 'open' ? '開錠！' : v.vaultMode === 'shrunk' ? '極小' : '施錠中';
+        vaultEl.textContent =
+          v.vaultMode === 'open'
+            ? '開錠！'
+            : v.vaultMode === 'shrunk'
+              ? '極小'
+              : v.vaultMode === 'lifted'
+                ? '退避中'
+                : '施錠中';
       }
     } else if (sceneType === 'pointer-glass') {
       const gWrap = puzzle.objEls.glassCover;
@@ -2846,11 +2932,14 @@
         gWrap.style.pointerEvents = v.passThrough ? 'none' : 'auto';
         gWrap.style.zIndex = String(v.zIndex !== undefined ? v.zIndex : 12);
         gWrap.classList.toggle('is-css-hidden', !!v.hidden);
+        gWrap.classList.toggle('is-glass-slid', !!v.slid);
         gWrap.classList.toggle('is-transparent-wrap', !!v.transparent);
       }
       if (gBox) {
         gBox.style.cssText = '';
         applySafeCssDeclarations(gBox, css);
+        // 親要素の .is-glass-slid と二重に translateX がかからないようリセットする
+        if (v.slid) gBox.style.transform = '';
         // 親が透過状態なら子が pointer-events: auto 等でクリックを奪わないよう強制する
         if (v.passThrough) gBox.style.pointerEvents = 'none';
       }
@@ -2872,7 +2961,10 @@
         if (v.bg) applySafeCssDeclarations(lk, 'background-color: ' + v.bg);
         lk.textContent = v.open ? 'OPEN!' : 'LOCK';
       }
-      if (lwWrap) lwWrap.classList.toggle('is-css-hidden', !!v.wallHidden);
+      if (lwWrap) {
+        lwWrap.classList.toggle('is-css-hidden', !!v.wallHidden);
+        lwWrap.classList.toggle('is-wall-slid', !!v.wallSlid);
+      }
       if (lw) {
         lw.classList.toggle('is-open', !!v.open);
         lw.textContent = v.open ? '開通' : '封鎖中';
@@ -2900,11 +2992,45 @@
         if (v.panelCss) applySafeCssDeclarations(panel, v.panelCss);
         panel.textContent = v.open ? '起動OK!' : '起動盤';
       }
-      if (lwWrap) lwWrap.classList.toggle('is-css-hidden', !!v.wallHidden);
+      if (lwWrap) {
+        lwWrap.classList.toggle('is-css-hidden', !!v.wallHidden);
+        lwWrap.classList.toggle('is-wall-slid', !!v.wallSlid);
+      }
       if (lw) {
         lw.classList.toggle('is-open', !!v.open);
         lw.textContent = v.open ? '開通' : '封鎖中';
       }
+    } else if (sceneType === 'selector-typo') {
+      const sg = $('bg-st-gate');
+      if (sg) {
+        sg.classList.toggle('is-open', !!v.open);
+        sg.textContent = v.open ? 'OPEN!' : 'LOCKED';
+      }
+    } else if (sceneType === 'br-wrap') {
+      const bn = $('bg-br-banner');
+      if (bn) {
+        bn.classList.toggle('is-wrapped', !!v.wrapped);
+        bn.textContent = v.label || '本日19時から重要ミーティング！全員10F集合！';
+      }
+    } else if (sceneType === 'list-order') {
+      const bx = $('bg-lo-box');
+      if (bx) {
+        bx.classList.toggle('is-ordered', !!v.ordered);
+        bx.classList.toggle('is-numbered', !!v.numbered);
+        const items = ['PC', '電源', '配線'];
+        bx.innerHTML = '';
+        items.forEach(function (t, idx) {
+          const chip = document.createElement('span');
+          chip.className = 'bg-lo-chip';
+          chip.textContent = v.ordered ? (v.numbered ? (idx + 1) + '. ' : '・') + t : t;
+          bx.appendChild(chip);
+        });
+      }
+    } else if (sceneType === 'div-group') {
+      const room = $('bg-dg-room');
+      const grp = $('bg-dg-group');
+      if (room) room.classList.toggle('is-right', !!v.movedRight);
+      if (grp) grp.classList.toggle('is-grouped', !!v.grouped);
     }
   }
 
@@ -2923,7 +3049,11 @@
       'bs-order': 'wallPanel',
       'vault-terminal': 'vault',
       'specificity-lock': 'lockWall',
-      'combo-debug': 'lockWall'
+      'combo-debug': 'lockWall',
+      'selector-typo': 'lockGate',
+      'br-wrap': 'banner',
+      'list-order': 'items',
+      'div-group': 'cargo'
     };
 
     if (st === 'bs-bridge') {
@@ -3079,7 +3209,8 @@
           }
         }
       } else {
-        const nextY = Math.max(0, Math.min(STAGE_H - PLAYER_H, puzzle.py + vy * PLAYER_SPEED * dt));
+        const minY = getStageWalkableMinY(fd);
+        const nextY = Math.max(minY, Math.min(STAGE_H - PLAYER_H, puzzle.py + vy * PLAYER_SPEED * dt));
         const rectY = { x: puzzle.px, y: nextY, w: PLAYER_W, h: PLAYER_H };
         const blockedY = wallObstacles.find(function (ob) {
           return rectsOverlap(rectY, ob);
@@ -3120,9 +3251,9 @@
       if (hitSign && puzzle.lockedMessageCooldown <= 0) {
         puzzle.lockedMessageCooldown = 0.7;
         playSe('select');
-        const signText = (signDef && signDef.signMessage) || '看板';
+        const signText = (signDef && signDef.signMessage) || 'ホワイトボード';
         showSignPopup(puzzle.objEls.sign, signDef, signText, 'p');
-        setFeedback($('stage-feedback'), '📋 看板：「' + signText + '」', 'info');
+        setFeedback($('stage-feedback'), '📝 ホワイトボード：「' + signText + '」', 'info');
       }
 
       if (hitRock) {

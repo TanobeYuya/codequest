@@ -4,8 +4,8 @@
  * --------------------------------------------------------------------
  * パズル画面・ボス戦画面の右側エディタペインを一元化する再利用コンポーネント。
  * - 全オブジェクトのタブを必ず HTML（左）→ CSS（右）の順で統一表示
- * - 難易度（easy: 4択 / normal: ドロップダウン / hard: 自由コード）に応じてUIを固定
- *   （途中切替のアシストバー・半分に絞るボタンは持たない）
+ * - 難易度（easy: 4択 / normal: 最大2か所ドロップダウン / hard: 2〜3か所ドロップダウン）に応じてUIを固定
+ *   （自由手打ちテキストエリアは廃止し、途中切替のアシストバーも持たない）
  * - 表示コードからの実テキストコピー（Ctrl+C）＆ドロップダウン選択中の貼付（Ctrl+V）対応
  * ====================================================================
  */
@@ -13,6 +13,7 @@
   const CodeQuest = (global.CodeQuest = global.CodeQuest || {});
 
   const TAB_ORDER = ['html', 'css'];
+  const MAX_CUSTOM_OPTIONS = 10;
 
   let pasteListenerBound = false;
 
@@ -35,17 +36,33 @@
     });
   }
 
-  function buildCodeFromTemplate(tab, slotMap) {
+  function getSlotDisplayValue(part, slotMap, difficulty) {
+    if (!part || !part.id) return '';
+    if (difficulty === 'normal' && part.hardOnly) {
+      return part.normalValue !== undefined ? part.normalValue : part.initial;
+    }
+    return slotMap && slotMap[part.id] !== undefined ? slotMap[part.id] : part.initial;
+  }
+
+  function buildCodeFromTemplate(tab, slotMap, difficulty) {
     if (!tab || !Array.isArray(tab.template)) return tab ? tab.initialCode || '' : '';
+    const diff = difficulty || 'normal';
     let out = '';
     tab.template.forEach(function (part) {
       if (typeof part === 'string') {
         out += part;
       } else if (part && part.closeOf) {
-        const openVal = slotMap && slotMap[part.closeOf] !== undefined ? slotMap[part.closeOf] : '';
+        const refPart = tab.template.find(function (p) {
+          return p && typeof p === 'object' && p.id === part.closeOf;
+        });
+        const openVal = refPart
+          ? getSlotDisplayValue(refPart, slotMap, diff)
+          : slotMap && slotMap[part.closeOf] !== undefined
+            ? slotMap[part.closeOf]
+            : '';
         out += '</' + (openVal || 'div') + '>';
       } else if (part && part.id) {
-        const val = slotMap && slotMap[part.id] !== undefined ? slotMap[part.id] : part.initial;
+        const val = getSlotDisplayValue(part, slotMap, diff);
         out += val === '（なし）' ? '' : val === '（空白）' ? ' ' : val;
       }
     });
@@ -74,6 +91,8 @@
     while (end > start && (line[end - 1] === '"' || line[end - 1] === "'" || line[end - 1] === ';')) end -= 1;
     line = line.slice(start, end).trim();
     if (line.length > 60) line = line.slice(0, 60);
+    // 構文破壊・テンプレート脱出・コメント注入を招くメタ文字を含む貼付値は拒否する
+    if (/[;{}<>"'\\]|\/\*|\*\/|<!--|-->/.test(line)) return '';
     return line;
   }
 
@@ -175,21 +194,9 @@
     const codeBoxEl = document.createElement('div');
     codeBoxEl.className = 'editor-code-box hidden';
 
-    // Normal モード：ドロップダウン埋め込みコード
+    // Normal / Hard モード：ドロップダウン埋め込みコード（自由手打ち廃止）
     const dropdownBoxEl = document.createElement('div');
     dropdownBoxEl.className = 'code-template-box hidden';
-
-    // Hard モード：自由コード入力エリア
-    const editorWrapEl = document.createElement('div');
-    editorWrapEl.className = 'coding-editor-wrap hidden';
-    const textareaEl = document.createElement('textarea');
-    textareaEl.className = 'inspector-textarea';
-    textareaEl.rows = 5;
-    textareaEl.maxLength = 2000;
-    textareaEl.spellcheck = false;
-    textareaEl.setAttribute('autocapitalize', 'none');
-    textareaEl.setAttribute('autocomplete', 'off');
-    editorWrapEl.appendChild(textareaEl);
 
     // Easy モード：4択ボタンエリア
     const chipsAreaEl = document.createElement('div');
@@ -240,37 +247,12 @@
     mountEl.appendChild(tabsBarEl);
     mountEl.appendChild(codeBoxEl);
     mountEl.appendChild(dropdownBoxEl);
-    mountEl.appendChild(editorWrapEl);
     mountEl.appendChild(chipsAreaEl);
     mountEl.appendChild(hintBoxEl);
     mountEl.appendChild(actionBarEl);
 
     let lastCtx = null;
 
-    function handleTextareaInput() {
-      if (!lastCtx || lastCtx.isRunning) return;
-      const objects = Array.isArray(lastCtx.objects) ? lastCtx.objects : [];
-      const obj = objects.find(function (o) {
-        return o.id === lastCtx.selectedObjId;
-      });
-      if (!obj) return;
-      const tabs = getSortedTabs(obj);
-      const tab =
-        tabs.find(function (t) {
-          return t.key === lastCtx.selectedTabKey;
-        }) || tabs[0];
-      if (!tab || tab.readOnly) return;
-
-      const key = obj.id + ':' + tab.key;
-      if (lastCtx.store && lastCtx.store.values) {
-        lastCtx.store.values[key] = textareaEl.value;
-      }
-      if (typeof opts.onChange === 'function') {
-        opts.onChange(obj.id, tab.key, textareaEl.value);
-      }
-    }
-
-    textareaEl.addEventListener('input', handleTextareaInput);
     btnHintEl.addEventListener('click', function () {
       if (typeof opts.onHint === 'function') opts.onHint();
     });
@@ -330,7 +312,8 @@
       });
     }
 
-    function renderDropdown(tab, store, objId, isRunning) {
+    function renderDropdown(tab, store, objId, isRunning, difficulty) {
+      const diff = difficulty || 'normal';
       const key = objId + ':' + tab.key;
       dropdownBoxEl.innerHTML = '';
       if (!Array.isArray(tab.template)) {
@@ -355,6 +338,16 @@
           closeNodes[part.closeOf].push(textNode);
           dropdownBoxEl.appendChild(textNode);
         } else if (part && part.id) {
+          // Normal モードでは hardOnly スロットを固定トークンとして表示し、最大編集箇所数を抑える
+          if (diff === 'normal' && part.hardOnly) {
+            const fixedVal = getSlotDisplayValue(part, store.slotValues && store.slotValues[key], diff);
+            const span = document.createElement('span');
+            span.className = 'code-fixed-token';
+            span.textContent = fixedVal === '（なし）' ? '' : fixedVal === '（空白）' ? ' ' : fixedVal;
+            dropdownBoxEl.appendChild(span);
+            return;
+          }
+
           const sel = document.createElement('select');
           sel.className = 'code-select';
           sel.disabled = !!isRunning;
@@ -395,7 +388,7 @@
             if (!store.slotValues[key]) store.slotValues[key] = {};
             store.slotValues[key][part.id] = sel.value;
             syncCloseTag(sel.value);
-            const built = buildCodeFromTemplate(tab, store.slotValues[key]);
+            const built = buildCodeFromTemplate(tab, store.slotValues[key], diff);
             if (store.values) store.values[key] = built;
             if (typeof opts.onChange === 'function') opts.onChange(objId, tab.key, built);
           });
@@ -412,6 +405,8 @@
             }
             const optList = store.shuffledOptions[key][part.id];
             if (optList.indexOf(val) < 0) {
+              const baseLen = Array.isArray(part.options) ? part.options.length : 0;
+              if (optList.length >= baseLen + MAX_CUSTOM_OPTIONS) return false;
               optList.push(val);
               const opt = document.createElement('option');
               opt.value = val;
@@ -424,7 +419,7 @@
             if (!store.slotValues[key]) store.slotValues[key] = {};
             store.slotValues[key][part.id] = val;
             syncCloseTag(val);
-            const built = buildCodeFromTemplate(tab, store.slotValues[key]);
+            const built = buildCodeFromTemplate(tab, store.slotValues[key], diff);
             if (store.values) store.values[key] = built;
 
             sel.classList.remove('is-pasted');
@@ -510,7 +505,6 @@
         tabsBarEl.classList.add('hidden');
         codeBoxEl.classList.add('hidden');
         dropdownBoxEl.classList.add('hidden');
-        editorWrapEl.classList.add('hidden');
         chipsAreaEl.classList.add('hidden');
         setHints(ctx.hints, ctx.hintsRevealed);
         updateRunButton(ctx);
@@ -527,7 +521,6 @@
         tabsBarEl.classList.add('hidden');
         codeBoxEl.classList.add('hidden');
         dropdownBoxEl.classList.add('hidden');
-        editorWrapEl.classList.add('hidden');
         chipsAreaEl.classList.add('hidden');
         setHints(ctx.hints, ctx.hintsRevealed);
         updateRunButton(ctx);
@@ -549,7 +542,6 @@
         codeBoxEl.textContent = curCode;
         codeBoxEl.classList.remove('hidden');
         dropdownBoxEl.classList.add('hidden');
-        editorWrapEl.classList.add('hidden');
         chipsAreaEl.classList.add('hidden');
       } else {
         targetBarEl.textContent = obj.name;
@@ -559,27 +551,18 @@
           codeBoxEl.textContent = curCode;
           codeBoxEl.classList.remove('hidden');
           dropdownBoxEl.classList.add('hidden');
-          editorWrapEl.classList.add('hidden');
           renderChoices(
             (store.shuffledChoices && store.shuffledChoices[key]) || tab.choices || [],
             obj.id,
             tab,
             store
           );
-        } else if (diff === 'hard') {
-          codeBoxEl.classList.add('hidden');
-          dropdownBoxEl.classList.add('hidden');
-          chipsAreaEl.classList.add('hidden');
-          editorWrapEl.classList.remove('hidden');
-          textareaEl.disabled = isRunning;
-          if (textareaEl.value !== curCode) textareaEl.value = curCode;
         } else {
-          // normal（デフォルト）：ドロップダウン
+          // normal（最大2か所） / hard（2〜3か所）：ドロップダウン
           codeBoxEl.classList.add('hidden');
-          editorWrapEl.classList.add('hidden');
           chipsAreaEl.classList.add('hidden');
           dropdownBoxEl.classList.remove('hidden');
-          renderDropdown(tab, store, obj.id, isRunning);
+          renderDropdown(tab, store, obj.id, isRunning, diff);
         }
       }
 
@@ -588,7 +571,6 @@
     }
 
     function destroy() {
-      textareaEl.removeEventListener('input', handleTextareaInput);
       mountEl.innerHTML = '';
       lastCtx = null;
     }

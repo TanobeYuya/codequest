@@ -92,12 +92,12 @@
     },
     sign: {
       symbol: '■',
-      label: '札',
-      color: '#92400e',
-      bg: '#fef3c7',
-      border: '#d97706',
+      label: 'WB',
+      color: '#1e3a8a',
+      bg: '#f8fafc',
+      border: '#64748b',
       imgUrl: 'assets/objects/sign.png',
-      alt: '看板'
+      alt: 'ホワイトボード'
     },
     signal: {
       symbol: '●',
@@ -455,9 +455,10 @@
           imgUrl: null,
           alt: key
         };
+    const safeClassKey = Object.prototype.hasOwnProperty.call(DEFINITIONS, key) ? key : 'unknown';
     const options = opts || {};
     const el = document.createElement('div');
-    el.className = 'game-obj obj-' + key + (options.extraClass ? ' ' + options.extraClass : '');
+    el.className = 'game-obj obj-' + safeClassKey + (options.extraClass ? ' ' + options.extraClass : '');
     el.dataset.asset = key;
     renderAssetContent(el, key, def);
     return el;

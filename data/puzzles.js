@@ -1,6 +1,6 @@
 /**
  * ====================================================================
- * 1周目パズルデータ（チュートリアル 1問 ＋ HTML & CSS 問題プール 18問）
+ * 1周目パズルデータ（チュートリアル 1問 ＋ HTML & CSS 問題プール 22問）
  * --------------------------------------------------------------------
  * 世界法則（全ステージ共通）：
  *   - opacity: 0    ＝ 透明になるだけ（存在は残る・当たり判定あり）
@@ -8,10 +8,10 @@
  *
  * 仕様：
  *   - ステージごとの解法は最大3つまで（solutions 配列で明示・アチーブメント記録対象）。
- *   - 初回プレイ時は 1F が Data.TUTORIAL 固定、2F〜9F は Data.HTML_CSS_PUZZLES から
- *     ランダム 8問抽選（＋10F ボスで計10ステージ）。
- *   - 2回目以降は Data.HTML_CSS_PUZZLES からランダム 9問抽選（＋10F ボスで計10ステージ）。
- *   - Easy(4択) / Normal(ドロップダウン) / Hard(自由コード) すべてで全解法に到達可能。
+ *   - 初回プレイ時は 10F が Data.TUTORIAL 固定、9F〜2F は Data.HTML_CSS_PUZZLES から
+ *     層別ランダム 8問抽選（＋1F ボスで計10ステージ）。
+ *   - 2回目以降は Data.HTML_CSS_PUZZLES から層別ランダム 9問抽選（＋1F ボスで計10ステージ）。
+ *   - Easy(4択) / Normal(最大2か所ドロップダウン) / Hard(2〜3か所ドロップダウン) で遊べる。
  * ====================================================================
  */
 (function (global) {
@@ -43,7 +43,7 @@
   }
 
   // ==================================================================
-  // 初回限定チュートリアル（1F固定・解法2つ）
+  // 初回限定チュートリアル（10F固定・解法2つ）
   // ==================================================================
   Data.TUTORIAL = {
     id: 'tut-first-door',
@@ -170,10 +170,10 @@
         },
         {
           id: 'sign',
-          name: 'チュートリアル看板',
+          name: 'チュートリアルホワイトボード',
           assetKey: 'sign',
           x: 36,
-          y: 18,
+          y: 62,
           w: 38,
           h: 38,
           signMessage: '岩を鍵に変えるか、扉を display: none; で消すと進めるぞ！',
@@ -199,7 +199,7 @@
   };
 
   // ==================================================================
-  // 1周目：HTML & CSS パズルプール（全18問・各3解法）
+  // 1周目：HTML & CSS パズルプール（全22問・各3解法）
   // ==================================================================
   Data.HTML_CSS_PUZZLES = [
     // ----------------------------------------------------------------
@@ -351,10 +351,10 @@
           },
           {
             id: 'sign',
-            name: '案内の看板',
+            name: '案内ホワイトボード',
             assetKey: 'sign',
             x: 40,
-            y: 20,
+            y: 62,
             w: 38,
             h: 38,
             signMessage: '岩を鍵に変えるか、扉そのもののコードを調べてみよう。',
@@ -478,7 +478,7 @@
           },
           {
             id: 'sign',
-            name: '案内札',
+            name: '案内ホワイトボード',
             assetKey: 'sign',
             x: 30,
             y: 18,
@@ -606,10 +606,10 @@
           },
           {
             id: 'sign',
-            name: '注意の看板',
+            name: '注意ホワイトボード',
             assetKey: 'sign',
             x: 28,
-            y: 16,
+            y: 62,
             w: 38,
             h: 38,
             signMessage: '壁の枠が下の通路まで飲み込んでいるようだ。閉じタグを確認しよう。',
@@ -771,7 +771,7 @@
           },
           {
             id: 'sign',
-            name: '横断注意の看板',
+            name: '横断注意ホワイトボード',
             assetKey: 'sign',
             x: 326,
             y: 18,
@@ -918,10 +918,10 @@
           },
           {
             id: 'sign',
-            name: '警告の看板',
+            name: '警告ホワイトボード',
             assetKey: 'sign',
             x: 28,
-            y: 16,
+            y: 62,
             w: 38,
             h: 38,
             signMessage: 'HTMLのコメントは <!-- と --> で囲む。opacity: 0 だと刺さるぞ。',
@@ -935,7 +935,7 @@
     },
 
     // ----------------------------------------------------------------
-    // 6. 閉ざされたゲートスイッチ（disabled解除 / display:none / translateY）
+    // 6. 閉ざされたゲートスイッチ（disabled解除 / translateY / translateX）
     // ----------------------------------------------------------------
     {
       id: 'hc-06-button-gate',
@@ -961,11 +961,11 @@
           codeHint: 'transform: translateY(-160px);'
         },
         {
-          id: 'gate-vanish',
-          title: 'ゲートを display: none で消去',
-          achievement: 'セキュリティを根本から削除',
-          desc: 'display: none; は、要素の描画とレイアウト上の存在そのものを完全削除する CSS です。鉄格子ゲートそのものに指定すると障害物が消滅し、スイッチなしでゴールへ進めます。',
-          codeHint: 'display: none;'
+          id: 'gate-slide',
+          title: 'translateX でゲートを横スライド',
+          achievement: '自動ドアも手動で横スライド',
+          desc: 'transform: translateX(180px); は、要素を横方向（プラスは右）へ平行移動させる CSS です。スイッチを直さなくてもゲートを右へ退避させれば、通路が空いてそのまま通過できます。',
+          codeHint: 'transform: translateX(180px);'
         }
       ],
       puzzle: {
@@ -976,7 +976,7 @@
         hints: [
           'スイッチの <button> にある属性を確認してみよう。',
           'disabled="false" や enabled ではボタンは有効にならない。属性自体を削除しよう。',
-          'または鉄格子の CSS で display: none; や transform: translateY(-160px); を使っても突破できる。'
+          'または鉄格子の CSS で transform: translateY(-160px); や translateX(180px); を使っても突破できる。'
         ],
         evaluate: function (vals, helpers) {
           const btnTag = helpers.parseHtmlTag(vals['switchBtn:html'] || '');
@@ -991,10 +991,12 @@
           if (btnValid) {
             return { passable: true, solutionId: 'enable-btn', visual: { btnUnlocked: true, gateMode: 'opened' }, statusLabel: 'スイッチ開放' };
           }
-          if (isDisplayNone(gateCss)) {
-            return { passable: true, solutionId: 'gate-vanish', visual: { btnUnlocked: false, gateMode: 'hidden' }, statusLabel: '消滅' };
+          const tfVal = helpers.extractLastCssValue(gateCss, 'transform');
+          const txMatch = tfVal.match(/translateX\s*\(\s*(-?\d+(?:\.\d+)?)px\s*\)/i);
+          if (txMatch && Math.abs(parseFloat(txMatch[1])) >= 120) {
+            return { passable: true, solutionId: 'gate-slide', visual: { btnUnlocked: false, gateMode: 'slid' }, statusLabel: '横スライド' };
           }
-          const tyMatch = helpers.extractLastCssValue(gateCss, 'transform').match(/translateY\s*\(\s*(-?\d+(?:\.\d+)?)px\s*\)/i);
+          const tyMatch = tfVal.match(/translateY\s*\(\s*(-?\d+(?:\.\d+)?)px\s*\)/i);
           if (tyMatch && Math.abs(parseFloat(tyMatch[1])) >= 120) {
             return { passable: true, solutionId: 'gate-lift', visual: { btnUnlocked: false, gateMode: 'lifted' }, statusLabel: 'ゲート上昇' };
           }
@@ -1072,15 +1074,13 @@
                 fileLabel: 'gate.css',
                 initialCode: '.gate {\n  display: flex;\n  transform: translateY(0px);\n}',
                 template: [
-                  '.gate {\n  display: ',
-                  { id: 'disp', options: ['flex', 'none'], initial: 'flex' },
-                  ';\n  transform: ',
-                  { id: 'tf', options: ['translateY(0px)', 'translateY(-40px)', 'translateY(-160px)'], initial: 'translateY(0px)' },
+                  '.gate {\n  display: flex;\n  transform: ',
+                  { id: 'tf', options: ['translateY(0px)', 'translateY(-40px)', 'translateY(-160px)', 'translateX(180px)'], initial: 'translateY(0px)' },
                   ';\n}'
                 ],
                 choices: [
                   { label: 'transform: translateY(-160px);', code: '.gate {\n  display: flex;\n  transform: translateY(-160px);\n}', correct: true },
-                  { label: 'display: none;', code: '.gate {\n  display: none;\n  transform: translateY(0px);\n}', correct: true },
+                  { label: 'transform: translateX(180px);', code: '.gate {\n  display: flex;\n  transform: translateX(180px);\n}', correct: true },
                   { label: 'opacity: 0;', code: '.gate {\n  display: flex;\n  opacity: 0;\n}', correct: false },
                   { label: 'translateY(-40px);', code: '.gate {\n  display: flex;\n  transform: translateY(-40px);\n}', correct: false }
                 ]
@@ -1244,7 +1244,7 @@
     },
 
     // ----------------------------------------------------------------
-    // 8. 溢れる濁流（overflow: hidden / display: none / height: 0px）
+    // 8. 溢れる濁流（overflow: hidden / overflow: clip / height: 0px）
     // ----------------------------------------------------------------
     {
       id: 'hc-08-overflow-flood',
@@ -1263,11 +1263,11 @@
           codeHint: 'overflow: hidden;'
         },
         {
-          id: 'water-vanish',
-          title: '濁流を display: none で消去',
-          achievement: '水ごと無かったことにする術',
-          desc: 'display: none; は、要素を画面上からもレイアウトや当たり判定からも完全に取り除く CSS です。溢れている濁流そのものに指定すると水害がまるごと消滅し、安全に通り抜けられます。',
-          codeHint: '.water { display: none; }'
+          id: 'overflow-clip',
+          title: '水槽を overflow: clip で切り抜き',
+          achievement: 'はみ出しゼロの精密カッター',
+          desc: 'overflow: clip; は、scroll のようなスクロール機能も持たずに枠外のはみ出しだけを厳密に切り取る CSS です。hidden と同様に水槽からの溢れを止めつつ、余計なスクロール発生も防げます。',
+          codeHint: 'overflow: clip;'
         },
         {
           id: 'water-drain',
@@ -1285,18 +1285,18 @@
         hints: [
           '上の水槽（.tank）から水（.water）がはみ出して通路を塞いでいる。',
           'はみ出しを切り取る CSS プロパティ overflow を水槽に設定してみよう。',
-          '水槽に overflow: hidden; ／ 濁流に display: none; または height: 0px; の 3 通りで突破可能！'
+          '水槽に overflow: hidden; または overflow: clip; ／ 濁流に height: 0px; の 3 通りで突破可能！'
         ],
         evaluate: function (vals, helpers) {
           const tankCss = helpers.extractCss(vals['tank:css'] || '');
           const waterCss = helpers.extractCss(vals['water:css'] || '');
           const ov = helpers.extractLastCssValue(tankCss, 'overflow').toLowerCase();
           const hVal = helpers.extractLastCssValue(waterCss, 'height').toLowerCase();
-          if (ov === 'hidden' || ov === 'clip') {
-            return { passable: true, solutionId: 'overflow-hidden', visual: { floodMode: 'clipped' }, statusLabel: '堰き止め済' };
+          if (ov === 'clip') {
+            return { passable: true, solutionId: 'overflow-clip', visual: { floodMode: 'clipped' }, statusLabel: '切り抜き止水' };
           }
-          if (isDisplayNone(waterCss)) {
-            return { passable: true, solutionId: 'water-vanish', visual: { floodMode: 'hidden' }, statusLabel: '水消滅' };
+          if (ov === 'hidden') {
+            return { passable: true, solutionId: 'overflow-hidden', visual: { floodMode: 'clipped' }, statusLabel: '堰き止め済' };
           }
           if (/^0+(?:\.0+)?(?:px|%|em|rem|vh)?$/.test(hVal)) {
             return { passable: true, solutionId: 'water-drain', visual: { floodMode: 'drained' }, statusLabel: '干上がった' };
@@ -1341,9 +1341,9 @@
                 ],
                 choices: [
                   { label: 'overflow: hidden;', code: '.tank {\n  height: 58px;\n  overflow: hidden;\n}', correct: true },
+                  { label: 'overflow: clip;', code: '.tank {\n  height: 58px;\n  overflow: clip;\n}', correct: true },
                   { label: 'overflow: visible;', code: '.tank {\n  height: 58px;\n  overflow: visible;\n}', correct: false },
-                  { label: 'opacity: 0;', code: '.tank {\n  height: 58px;\n  opacity: 0;\n}', correct: false },
-                  { label: 'display: block;', code: '.tank {\n  height: 58px;\n  display: block;\n}', correct: false }
+                  { label: 'opacity: 0;', code: '.tank {\n  height: 58px;\n  opacity: 0;\n}', correct: false }
                 ]
               }
             ]
@@ -1372,15 +1372,13 @@
                 fileLabel: 'water.css',
                 initialCode: '.water {\n  display: block;\n  height: 180px;\n}',
                 template: [
-                  '.water {\n  display: ',
-                  { id: 'disp', options: ['block', 'none'], initial: 'block' },
-                  ';\n  height: ',
+                  '.water {\n  display: block;\n  height: ',
                   { id: 'h', options: ['180px', '120px', '0px'], initial: '180px' },
                   ';\n}'
                 ],
                 choices: [
-                  { label: 'display: none;', code: '.water {\n  display: none;\n  height: 180px;\n}', correct: true },
                   { label: 'height: 0px;', code: '.water {\n  display: block;\n  height: 0px;\n}', correct: true },
+                  { label: 'height: 120px;', code: '.water {\n  display: block;\n  height: 120px;\n}', correct: false },
                   { label: 'opacity: 0;', code: '.water {\n  display: block;\n  opacity: 0;\n}', correct: false },
                   { label: 'height: 180px;', code: '.water {\n  display: block;\n  height: 180px;\n}', correct: false }
                 ]
@@ -1392,7 +1390,7 @@
     },
 
     // ----------------------------------------------------------------
-    // 9. 密集トゲ通路（gap / space-between / display:none）
+    // 9. 密集トゲ通路（gap / space-between / space-around）
     // ----------------------------------------------------------------
     {
       id: 'hc-09-gap-spikes',
@@ -1418,11 +1416,11 @@
           codeHint: 'justify-content: space-between;'
         },
         {
-          id: 'spikes-vanish',
-          title: 'トゲ列を display: none で消去',
-          achievement: '隙間を測るのが面倒だった人',
-          desc: 'display: none; は、要素の見た目だけでなくレイアウトや当たり判定ごと完全消去する CSS です。隙間調整をしなくてもトゲ列そのものを消せば、通路を気にせず渡り切れます。',
-          codeHint: 'display: none;'
+          id: 'space-around',
+          title: 'justify-content: space-around で均等配置',
+          achievement: 'パーフェクト余白の調整師',
+          desc: 'justify-content: space-around; は、各子要素の前後へ均等な余白を配分する Flexbox の CSS です。上下のトゲ同士がしっかり離れるため、真ん中に通り抜けられる安全な間隔が生まれます。',
+          codeHint: 'justify-content: space-around;'
         }
       ],
       puzzle: {
@@ -1432,21 +1430,21 @@
         defaultSelectedObjId: 'spikes',
         hints: [
           'トゲは縦並びの Flex コンテナ（flex-direction: column）に入っている。',
-          '要素同士のすき間を広げる gap や、両端配置にする justify-content: space-between が使えるぞ。',
-          'gap: 56px; ／ justify-content: space-between; ／ display: none; の 3 通りで突破できる！'
+          '要素同士のすき間を広げる gap や、justify-content の space-between / space-around が使えるぞ。',
+          'gap: 56px; ／ justify-content: space-between; ／ space-around; の 3 通りで突破できる！'
         ],
         evaluate: function (vals, helpers) {
           const css = helpers.extractCss(vals['spikes:css'] || '');
-          if (isDisplayNone(css)) {
-            return { passable: true, solutionId: 'spikes-vanish', visual: { spikeMode: 'hidden' }, statusLabel: 'トゲ消滅' };
-          }
           const isFlex = isFlexDisplay(css);
           const gapMatch = helpers.extractLastCssValue(css, 'gap').match(/^(\d+(?:\.\d+)?)px$/i);
           const jc = helpers.extractLastCssValue(css, 'justify-content').toLowerCase();
           if (isFlex && gapMatch && parseFloat(gapMatch[1]) >= 48) {
             return { passable: true, solutionId: 'flex-gap', visual: { spikeMode: 'gapped' }, statusLabel: '隙間確保' };
           }
-          if (isFlex && (jc === 'space-between' || jc === 'space-around')) {
+          if (isFlex && jc === 'space-around') {
+            return { passable: true, solutionId: 'space-around', visual: { spikeMode: 'spread' }, statusLabel: '均等分離' };
+          }
+          if (isFlex && jc === 'space-between') {
             return { passable: true, solutionId: 'space-between', visual: { spikeMode: 'spread' }, statusLabel: '上下分離' };
           }
           const transparent = isOpacityZero(css);
@@ -1484,9 +1482,9 @@
                 initialCode: '.spikes {\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  gap: 4px;\n}',
                 template: [
                   '.spikes {\n  display: ',
-                  { id: 'disp', options: ['flex', 'block', 'none'], initial: 'flex' },
+                  { id: 'disp', options: ['flex', 'block'], initial: 'flex', hardOnly: true, normalValue: 'flex' },
                   ';\n  flex-direction: column;\n  justify-content: ',
-                  { id: 'jc', options: ['center', 'flex-start', 'space-between'], initial: 'center' },
+                  { id: 'jc', options: ['center', 'flex-start', 'space-between', 'space-around'], initial: 'center' },
                   ';\n  gap: ',
                   { id: 'gap', options: ['4px', '16px', '56px'], initial: '4px' },
                   ';\n}'
@@ -1494,7 +1492,7 @@
                 choices: [
                   { label: 'gap: 56px;', code: '.spikes {\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  gap: 56px;\n}', correct: true },
                   { label: 'justify-content: space-between;', code: '.spikes {\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n  gap: 4px;\n}', correct: true },
-                  { label: 'display: none;', code: '.spikes {\n  display: none;\n}', correct: true },
+                  { label: 'justify-content: space-around;', code: '.spikes {\n  display: flex;\n  flex-direction: column;\n  justify-content: space-around;\n  gap: 4px;\n}', correct: true },
                   { label: 'opacity: 0;', code: '.spikes {\n  display: flex;\n  opacity: 0;\n}', correct: false }
                 ]
               }
@@ -1505,7 +1503,7 @@
     },
 
     // ----------------------------------------------------------------
-    // 10. 壁裏の鍵（鍵 z-index 上昇 / 壁 z-index 下降 / 壁 display:none）
+    // 10. 壁裏の鍵（鍵 z-index 上昇 / 壁 z-index 下降 / 壁 translateX）
     // ----------------------------------------------------------------
     {
       id: 'hc-10-zindex-key',
@@ -1531,11 +1529,11 @@
           codeHint: 'z-index: -1;'
         },
         {
-          id: 'wall-vanish',
-          title: '石壁を display: none で消去',
-          achievement: '発掘調査を爆破で短縮',
-          desc: 'display: none; は、要素を画面・レイアウト・当たり判定のすべてから消し去る CSS です。邪魔な石壁ごと世界から消してしまえば、奥の鍵がむき出しになってすぐ手に入ります。',
-          codeHint: '.wall { display: none; }'
+          id: 'wall-slide',
+          title: 'transform で石壁を横へ退避',
+          achievement: 'スライド扉に改造された石壁',
+          desc: 'transform: translateX(110px); は、要素を元のレイアウトを保ったまま横方向へ大きく移動させる CSS です。重なり順を変えなくても手前の石壁を横へずらすことで、背後の鍵が現れて拾えるようになります。',
+          codeHint: 'transform: translateX(110px);'
         }
       ],
       puzzle: {
@@ -1546,13 +1544,15 @@
         hints: [
           '鍵が石壁の後ろ（z-index: 1 vs 10）に隠れて取れない。',
           'z-index を効かせるには position が static 以外（relative 等）である必要があるぞ。',
-          '鍵を position: relative; z-index: 20; ／ 壁を z-index: -1; ／ 壁を display: none; のどれかで鍵が取れる！'
+          '鍵を position: relative; z-index: 20; ／ 壁を z-index: -1; ／ 壁を translateX(110px); で退避させると鍵が取れる！'
         ],
         evaluate: function (vals, helpers) {
           const keyCss = helpers.extractCss(vals['hiddenKey:css'] || '');
           const wallCss = helpers.extractCss(vals['coverWall:css'] || '');
-          if (isDisplayNone(wallCss)) {
-            return { passable: true, solutionId: 'wall-vanish', visual: { keyOnTop: true, wallHidden: true }, statusLabel: '壁消滅' };
+          const wTf = helpers.extractLastCssValue(wallCss, 'transform');
+          const wTxMatch = wTf.match(/translateX\s*\(\s*(-?\d+(?:\.\d+)?)px\s*\)/i);
+          if (wTxMatch && Math.abs(parseFloat(wTxMatch[1])) >= 80) {
+            return { passable: true, solutionId: 'wall-slide', visual: { keyOnTop: true, wallHidden: false, wallSlid: true }, statusLabel: '壁スライド！' };
           }
           const kPos = (helpers.extractLastCssValue(keyCss, 'position') || 'static').toLowerCase();
           const wPos = (helpers.extractLastCssValue(wallCss, 'position') || 'relative').toLowerCase();
@@ -1562,15 +1562,15 @@
           const wallZ = Number.isFinite(wZRaw) ? wZRaw : 10;
 
           if (kPos !== 'static' && keyZ > wallZ) {
-            return { passable: true, solutionId: 'key-front', visual: { keyOnTop: true, wallHidden: false }, statusLabel: '鍵が手前！' };
+            return { passable: true, solutionId: 'key-front', visual: { keyOnTop: true, wallHidden: false, wallSlid: false }, statusLabel: '鍵が手前！' };
           }
           if (wPos !== 'static' && wallZ < 0) {
-            return { passable: true, solutionId: 'wall-back', visual: { keyOnTop: true, wallHidden: false }, statusLabel: '壁が奥へ！' };
+            return { passable: true, solutionId: 'wall-back', visual: { keyOnTop: true, wallHidden: false, wallSlid: false }, statusLabel: '壁が奥へ！' };
           }
           return {
             passable: false,
             solutionId: null,
-            visual: { keyOnTop: false, wallHidden: false },
+            visual: { keyOnTop: false, wallHidden: false, wallSlid: false },
             statusLabel: '鍵が壁裏',
             blockMsg: kPos === 'static' && keyZ > wallZ ? 'position: static のままだと z-index が効かない！' : '鍵が石壁の後ろに隠れて取れない。'
           };
@@ -1625,19 +1625,19 @@
                 key: 'css',
                 label: 'CSS',
                 fileLabel: 'wall.css',
-                initialCode: '.cover-wall {\n  display: flex;\n  position: relative;\n  z-index: 10;\n}',
+                initialCode: '.cover-wall {\n  display: flex;\n  position: relative;\n  z-index: 10;\n  transform: translateX(0px);\n}',
                 template: [
-                  '.cover-wall {\n  display: ',
-                  { id: 'disp', options: ['flex', 'none'], initial: 'flex' },
-                  ';\n  position: relative;\n  z-index: ',
+                  '.cover-wall {\n  display: flex;\n  position: relative;\n  z-index: ',
                   { id: 'z', options: ['10', '5', '-1'], initial: '10' },
+                  ';\n  transform: ',
+                  { id: 'tf', options: ['translateX(0px)', 'translateX(110px)'], initial: 'translateX(0px)' },
                   ';\n}'
                 ],
                 choices: [
-                  { label: 'z-index: -1;', code: '.cover-wall {\n  display: flex;\n  position: relative;\n  z-index: -1;\n}', correct: true },
-                  { label: 'display: none;', code: '.cover-wall {\n  display: none;\n  position: relative;\n  z-index: 10;\n}', correct: true },
+                  { label: 'z-index: -1;', code: '.cover-wall {\n  display: flex;\n  position: relative;\n  z-index: -1;\n  transform: translateX(0px);\n}', correct: true },
+                  { label: 'transform: translateX(110px);', code: '.cover-wall {\n  display: flex;\n  position: relative;\n  z-index: 10;\n  transform: translateX(110px);\n}', correct: true },
                   { label: 'opacity: 0;', code: '.cover-wall {\n  display: flex;\n  opacity: 0;\n  z-index: 10;\n}', correct: false },
-                  { label: 'z-index: 10;', code: '.cover-wall {\n  display: flex;\n  position: relative;\n  z-index: 10;\n}', correct: false }
+                  { label: 'z-index: 10;', code: '.cover-wall {\n  display: flex;\n  position: relative;\n  z-index: 10;\n  transform: translateX(0px);\n}', correct: false }
                 ]
               }
             ]
@@ -1861,7 +1861,7 @@
     },
 
     // ----------------------------------------------------------------
-    // 13. 伏せ字の暗証端末と金庫（input type / display:none / scale(0)）
+    // 13. 伏せ字の暗証端末と金庫（input type / translateY / scale(0)）
     // ----------------------------------------------------------------
     {
       id: 'hc-13-password-vault',
@@ -1880,11 +1880,11 @@
           codeHint: '<input type="text" value="4829" readonly>'
         },
         {
-          id: 'vault-vanish',
-          title: '金庫扉を display: none で消去',
-          achievement: '金庫破りの現代っ子',
-          desc: 'display: none; は、要素を描画・レイアウト・当たり判定のすべてから消し去る CSS です。暗証番号を調べる代わりに金庫扉ごと消去すれば、最初から開いていたかのように通過できます。',
-          codeHint: '.vault { display: none; }'
+          id: 'vault-lift',
+          title: '金庫扉を translateY で上へ退避',
+          achievement: '天井収納型のハイテク金庫',
+          desc: 'transform: translateY(-160px); は、要素を垂直方向（マイナスは上）へ平行移動させる CSS です。暗証番号を解く代わりに金庫扉を上へ大きく引き上げれば、通路が空いて安全に通り抜けられます。',
+          codeHint: 'transform: translateY(-160px);'
         },
         {
           id: 'vault-shrink',
@@ -1902,7 +1902,7 @@
         hints: [
           '左上の暗証端末に番号が入っているが、伏せ字（●）で読めない。',
           '<input> の type="password" は見た目を隠すだけで、値自体は HTML に残っている。',
-          '端末を type="text" にして「4829」を確認し、金庫の data-code="4829" にする（金庫の消去・縮小も可）。'
+          '端末を type="text" にして「4829」を確認し、金庫の data-code="4829" にする（金庫の上退避・縮小も可）。'
         ],
         evaluate: function (vals, helpers) {
           const termParsed = helpers.parseHtmlTag(vals['terminal:html'] || '');
@@ -1913,17 +1913,18 @@
           const vaultParsed = helpers.parseHtmlTag(vals['vault:html'] || '');
           const vCode = String((vaultParsed.attrs && vaultParsed.attrs['data-code']) || '');
           const vCss = helpers.extractCss(vals['vault:css'] || '');
-          const vDisp = helpers.extractLastCssValue(vCss, 'display').toLowerCase();
           const vTf = helpers.extractLastCssValue(vCss, 'transform').toLowerCase();
           const vOp = parseFloat(helpers.extractLastCssValue(vCss, 'opacity'));
-          const vShrunk = /scale\s*\(\s*0(?:\.\d+)?\s*(?:,\s*0(?:\.\d+)?\s*)?\)/.test(vTf);
+          const vShrunk = /scale\s*\(\s*0(?:\.0+)?\s*(?:,\s*0(?:\.0+)?\s*)?\)/.test(vTf);
+          const vTyMatch = vTf.match(/translatey\s*\(\s*(-?\d+(?:\.\d+)?)px\s*\)/i);
+          const vLifted = !!(vTyMatch && Math.abs(parseFloat(vTyMatch[1])) >= 120);
 
-          if (vDisp === 'none') {
+          if (vLifted) {
             return {
               passable: true,
-              solutionId: 'vault-vanish',
-              visual: { termType: tType, termText: termUnlocked ? tVal : '••••', vaultMode: 'hidden' },
-              statusLabel: '金庫消滅'
+              solutionId: 'vault-lift',
+              visual: { termType: tType, termText: termUnlocked ? tVal : '••••', vaultMode: 'lifted' },
+              statusLabel: '退避通過！'
             };
           }
           if (vShrunk) {
@@ -2035,14 +2036,12 @@
                 fileLabel: 'vault.css',
                 initialCode: '.vault {\n  display: flex;\n  transform: scale(1);\n}',
                 template: [
-                  '.vault {\n  display: ',
-                  { id: 'disp', options: ['flex', 'none'], initial: 'flex' },
-                  ';\n  transform: ',
-                  { id: 'tf', options: ['scale(1)', 'scale(0)'], initial: 'scale(1)' },
+                  '.vault {\n  display: flex;\n  transform: ',
+                  { id: 'tf', options: ['scale(1)', 'scale(0)', 'translateY(-160px)'], initial: 'scale(1)' },
                   ';\n}'
                 ],
                 choices: [
-                  { label: 'display: none;', code: '.vault {\n  display: none;\n  transform: scale(1);\n}', correct: true },
+                  { label: 'transform: translateY(-160px);', code: '.vault {\n  display: flex;\n  transform: translateY(-160px);\n}', correct: true },
                   { label: 'transform: scale(0);', code: '.vault {\n  display: flex;\n  transform: scale(0);\n}', correct: true },
                   { label: 'display: flex; opacity: 0;', code: '.vault {\n  display: flex;\n  opacity: 0;\n}', correct: false },
                   { label: 'display: block;', code: '.vault {\n  display: block;\n  transform: scale(1);\n}', correct: false }
@@ -2165,7 +2164,7 @@
     },
 
     // ----------------------------------------------------------------
-    // 15. 呪いの透明ガラス（pointer-events: none / display:none / z-index）
+    // 15. 呪いの透明ガラス（pointer-events: none / translateX / z-index）
     // ----------------------------------------------------------------
     {
       id: 'hc-15-pointer-glass',
@@ -2184,11 +2183,11 @@
           codeHint: 'pointer-events: none;'
         },
         {
-          id: 'glass-vanish',
-          title: 'display: none で膜を消去',
-          achievement: 'ガラスを割らずに消去完了',
-          desc: 'display: none; は、要素の描画・レイアウト・操作判定をまとめて取り除く CSS です。透明なガラス膜そのものを存在ごと消し去れば邪魔者がいなくなり、開門ボタンを押して進めます。',
-          codeHint: 'display: none;'
+          id: 'glass-slide',
+          title: 'translateX で膜を横へ移動',
+          achievement: '自動ドア風のガラス退避術',
+          desc: 'transform: translateX(180px); は、要素を元の座標から横方向へ平行移動させる CSS です。透明なガラス膜をボタン上から右へスライドして退かせば、下の開門ボタンをそのまま押せるようになります。',
+          codeHint: 'transform: translateX(180px);'
         },
         {
           id: 'layer-behind',
@@ -2205,35 +2204,37 @@
         defaultSelectedObjId: 'glassCover',
         hints: [
           '開門ボタンの手前に透明な膜が重なっていて、クリックが届かない。',
-          'pointer-events: none; なら見た目があってもクリックがすり抜ける（display: none; / z-index: 1; も可）。',
-          'ガラス膜を透過・消去・奥へ下げて「できた！」を押したら、ステージ上の「開門ボタン」をクリックしよう！'
+          'pointer-events: none; なら見た目があってもクリックがすり抜ける（z-index: 1; / Hard では translateX(180px); も可）。',
+          'ガラス膜を透過・奥へ移動（または Hard で横スライド）させて「できた！」を押したら、ステージ上の「開門ボタン」をクリックしよう！'
         ],
         evaluate: function (vals, helpers) {
           const css = helpers.extractCss(vals['glassCover:css'] || '');
           const pe = helpers.extractLastCssValue(css, 'pointer-events').toLowerCase();
-          const disp = helpers.extractLastCssValue(css, 'display').toLowerCase();
           const vis = helpers.extractLastCssValue(css, 'visibility').toLowerCase();
           const opVal = parseFloat(helpers.extractLastCssValue(css, 'opacity'));
           const pos = helpers.extractLastCssValue(css, 'position').toLowerCase() || 'relative';
           const zi = parseInt(helpers.extractLastCssValue(css, 'z-index'), 10);
+          const tf = helpers.extractLastCssValue(css, 'transform');
+          const txMatch = tf.match(/translateX\s*\(\s*(-?\d+(?:\.\d+)?)px\s*\)/i);
+          const slid = !!(txMatch && Math.abs(parseFloat(txMatch[1])) >= 120);
           const behind = pos !== 'static' && Number.isFinite(zi) && zi < 10;
-          const passThrough = disp === 'none' || pe === 'none' || behind;
-          const transparent = disp !== 'none' && (vis === 'hidden' || (Number.isFinite(opVal) && opVal <= 0.1));
+          const passThrough = pe === 'none' || behind || slid;
+          const transparent = vis === 'hidden' || (Number.isFinite(opVal) && opVal <= 0.1);
           const opened = typeof helpers.isGlassOpened === 'function' ? helpers.isGlassOpened() : false;
 
           if (opened && passThrough) {
-            const method = disp === 'none' ? 'glass-vanish' : pe === 'none' ? 'pointer-none' : 'layer-behind';
+            const method = slid ? 'glass-slide' : pe === 'none' ? 'pointer-none' : 'layer-behind';
             return {
               passable: true,
               solutionId: method,
-              visual: { passThrough: true, hidden: disp === 'none', transparent: transparent, zIndex: pos === 'static' ? 12 : Number.isFinite(zi) ? zi : 12, opened: true },
+              visual: { passThrough: true, hidden: false, slid: slid, transparent: transparent, zIndex: pos === 'static' ? 12 : Number.isFinite(zi) ? zi : 12, opened: true },
               statusLabel: '開門！'
             };
           }
           return {
             passable: false,
             solutionId: null,
-            visual: { passThrough: passThrough, hidden: disp === 'none', transparent: transparent, zIndex: pos === 'static' ? 12 : Number.isFinite(zi) ? zi : 12, opened: false },
+            visual: { passThrough: passThrough, hidden: false, slid: slid, transparent: transparent, zIndex: pos === 'static' ? 12 : Number.isFinite(zi) ? zi : 12, opened: false },
             statusLabel: passThrough ? '押下可能' : '遮断中',
             blockMsg: passThrough
               ? 'ガラス膜は突破できている！ステージ上の「開門ボタン」をクリックしよう。'
@@ -2257,22 +2258,20 @@
                 key: 'css',
                 label: 'CSS',
                 fileLabel: 'glass.css',
-                initialCode: '.glass {\n  pointer-events: auto;\n  position: relative;\n  z-index: 12;\n  display: flex;\n}',
+                initialCode: '.glass {\n  pointer-events: auto;\n  position: relative;\n  z-index: 12;\n  transform: translateX(0px);\n  display: flex;\n}',
                 template: [
                   '.glass {\n  pointer-events: ',
                   { id: 'pe', options: ['auto', 'none'], initial: 'auto' },
-                  ';\n  position: ',
-                  { id: 'pos', options: ['relative', 'static'], initial: 'relative' },
-                  ';\n  z-index: ',
+                  ';\n  position: relative;\n  z-index: ',
                   { id: 'zi', options: ['12', '1'], initial: '12' },
-                  ';\n  display: ',
-                  { id: 'disp', options: ['flex', 'none'], initial: 'flex' },
-                  ';\n}'
+                  ';\n  transform: ',
+                  { id: 'tf', options: ['translateX(0px)', 'translateX(180px)'], initial: 'translateX(0px)', hardOnly: true, normalValue: 'translateX(0px)' },
+                  ';\n  display: flex;\n}'
                 ],
                 choices: [
-                  { label: 'pointer-events: none;', code: '.glass {\n  pointer-events: none;\n  position: relative;\n  z-index: 12;\n  display: flex;\n}', correct: true },
-                  { label: 'display: none;', code: '.glass {\n  pointer-events: auto;\n  position: relative;\n  z-index: 12;\n  display: none;\n}', correct: true },
-                  { label: 'position: relative; z-index: 1;', code: '.glass {\n  pointer-events: auto;\n  position: relative;\n  z-index: 1;\n  display: flex;\n}', correct: true },
+                  { label: 'pointer-events: none;', code: '.glass {\n  pointer-events: none;\n  position: relative;\n  z-index: 12;\n  transform: translateX(0px);\n  display: flex;\n}', correct: true },
+                  { label: 'transform: translateX(180px);', code: '.glass {\n  pointer-events: auto;\n  position: relative;\n  z-index: 12;\n  transform: translateX(180px);\n  display: flex;\n}', correct: true },
+                  { label: 'position: relative; z-index: 1;', code: '.glass {\n  pointer-events: auto;\n  position: relative;\n  z-index: 1;\n  transform: translateX(0px);\n  display: flex;\n}', correct: true },
                   { label: 'opacity: 0;', code: '.glass {\n  pointer-events: auto;\n  position: relative;\n  z-index: 12;\n  opacity: 0;\n}', correct: false }
                 ]
               }
@@ -2280,10 +2279,10 @@
           },
           {
             id: 'sign',
-            name: '開門の看板',
+            name: '開門ホワイトボード',
             assetKey: 'sign',
             x: 24,
-            y: 20,
+            y: 62,
             w: 38,
             h: 38,
             signMessage: '手前の膜に邪魔されて開門ボタンが押せない。',
@@ -2297,7 +2296,7 @@
     },
 
     // ----------------------------------------------------------------
-    // 16. 詳細度のロック装置（#id / #id.class / wall display:none）
+    // 16. 詳細度のロック装置（#id / #id.class / div#id）
     // ----------------------------------------------------------------
     {
       id: 'hc-16-specificity-lock',
@@ -2323,11 +2322,11 @@
           codeHint: '#gate-lock.lock-box { background-color: green; }'
         },
         {
-          id: 'wall-vanish',
-          title: '封鎖壁を display: none で消去',
-          achievement: '詳細度？知らない子ですね',
-          desc: 'display: none; は、要素を画面・レイアウト・当たり判定から完全に取り除く CSS です。優先順位の勝負に悩まなくても封鎖壁そのものを消去すれば、そのままゴールへ進めます。',
-          codeHint: '.lock-wall { display: none; }'
+          id: 'tag-id-combo',
+          title: 'タグ＋IDセレクタで上書き',
+          achievement: '詳細度を1点差で制した職人',
+          desc: 'div#gate-lock のようにタグ名と ID を組み合わせると、単独の #gate-lock より詳細度が 1 点だけ高くなります。同じ ID を持つルール同士でも確実に上書きできる、実務でも効く優先度テクニックです。',
+          codeHint: 'div#gate-lock { background-color: green; }'
         }
       ],
       puzzle: {
@@ -2338,33 +2337,35 @@
         hints: [
           'ロック装置に green を指定しても、元の赤い指定の方が優先（詳細度が高い）されている。',
           'CSS の強さは tag < .class < #id の順。後の行に書いても弱いセレクタでは勝てない。',
-          'lock.css で #gate-lock（または #gate-lock.lock-box）を green にするか、封鎖壁を display: none; にしよう。'
+          'lock.css で #gate-lock、div#gate-lock、または #gate-lock.lock-box を green にしよう。'
         ],
         evaluate: function (vals, helpers) {
           const rawCss = vals['lockDevice:css'] || '';
-          const wCss = helpers.extractCss(vals['lockWall:css'] || '');
-          const wGone = helpers.extractLastCssValue(wCss, 'display').toLowerCase() === 'none';
           const resolved = helpers.resolveSpecificityCss(rawCss, { id: 'gate-lock', classes: ['lock-box'], tag: 'div' });
           const bg = resolved['background-color'] || 'red';
           const isGreen = helpers.isGreenColorValue(bg);
 
-          if (wGone) {
-            return { passable: true, solutionId: 'wall-vanish', visual: { bg: bg, wallHidden: true, open: true }, statusLabel: '壁消去' };
-          }
           if (isGreen) {
             const cleanCss = typeof helpers.stripCssComments === 'function' ? helpers.stripCssComments(rawCss) : rawCss;
             const comboMatches = cleanCss.match(/(?:#gate-lock\.lock-box|\.lock-box#gate-lock)\s*\{([^}]*)\}/gi) || [];
             let hasCombo = false;
             for (let i = 0; i < comboMatches.length; i++) {
               const innerM = comboMatches[i].match(/\{([^}]*)\}/);
-              if (innerM) {
-                const cBg = helpers.extractLastCssValue(innerM[1], 'background-color');
-                if (helpers.isGreenColorValue(cBg)) hasCombo = true;
+              if (innerM && helpers.isGreenColorValue(helpers.extractLastCssValue(innerM[1], 'background-color'))) {
+                hasCombo = true;
+              }
+            }
+            const tagIdMatches = cleanCss.match(/\bdiv#gate-lock\s*\{([^}]*)\}/gi) || [];
+            let hasTagId = false;
+            for (let i = 0; i < tagIdMatches.length; i++) {
+              const innerM = tagIdMatches[i].match(/\{([^}]*)\}/);
+              if (innerM && helpers.isGreenColorValue(helpers.extractLastCssValue(innerM[1], 'background-color'))) {
+                hasTagId = true;
               }
             }
             return {
               passable: true,
-              solutionId: hasCombo ? 'id-class-combo' : 'id-selector',
+              solutionId: hasCombo ? 'id-class-combo' : hasTagId ? 'tag-id-combo' : 'id-selector',
               visual: { bg: bg, wallHidden: false, open: true },
               statusLabel: 'OPEN!'
             };
@@ -2397,16 +2398,16 @@
                 initialCode: '#gate-lock {\n  background-color: red;\n}\ndiv {\n  background-color: green;\n}',
                 template: [
                   '#gate-lock {\n  background-color: red;\n}\n',
-                  { id: 'sel', options: ['div', '.lock-box', '#gate-lock', '#gate-lock.lock-box'], initial: 'div' },
+                  { id: 'sel', options: ['div', '.lock-box', '#gate-lock', 'div#gate-lock', '#gate-lock.lock-box'], initial: 'div' },
                   ' {\n  background-color: ',
-                  { id: 'col', options: ['green', 'red'], initial: 'green' },
+                  { id: 'col', options: ['green', 'red'], initial: 'green', hardOnly: true, normalValue: 'green' },
                   ';\n}'
                 ],
                 choices: [
                   { label: '#gate-lock { background-color: green; }', code: '#gate-lock {\n  background-color: red;\n}\n#gate-lock {\n  background-color: green;\n}', correct: true },
+                  { label: 'div#gate-lock { background-color: green; }', code: '#gate-lock {\n  background-color: red;\n}\ndiv#gate-lock {\n  background-color: green;\n}', correct: true },
                   { label: '#gate-lock.lock-box { background-color: green; }', code: '#gate-lock {\n  background-color: red;\n}\n#gate-lock.lock-box {\n  background-color: green;\n}', correct: true },
-                  { label: '.lock-box { background-color: green; }', code: '#gate-lock {\n  background-color: red;\n}\n.lock-box {\n  background-color: green;\n}', correct: false },
-                  { label: 'div { background-color: green; }', code: '#gate-lock {\n  background-color: red;\n}\ndiv {\n  background-color: green;\n}', correct: false }
+                  { label: '.lock-box { background-color: green; }', code: '#gate-lock {\n  background-color: red;\n}\n.lock-box {\n  background-color: green;\n}', correct: false }
                 ]
               }
             ]
@@ -2419,7 +2420,7 @@
             y: 0,
             w: 44,
             h: 220,
-            editable: true,
+            editable: false,
             isCustomRender: true,
             tabs: [
               { key: 'html', label: 'HTML', fileLabel: 'wall.html', readOnly: true, readOnlyCode: '<div class="lock-wall">封鎖中</div>' },
@@ -2427,20 +2428,8 @@
                 key: 'css',
                 label: 'CSS',
                 fileLabel: 'wall.css',
-                initialCode: '.lock-wall {\n  display: flex;\n  opacity: 1;\n}',
-                template: [
-                  '.lock-wall {\n  display: ',
-                  { id: 'disp', options: ['flex', 'none'], initial: 'flex' },
-                  ';\n  opacity: ',
-                  { id: 'op', options: ['1', '0'], initial: '1' },
-                  ';\n}'
-                ],
-                choices: [
-                  { label: 'display: none;', code: '.lock-wall {\n  display: none;\n  opacity: 1;\n}', correct: true },
-                  { label: 'opacity: 0;', code: '.lock-wall {\n  display: flex;\n  opacity: 0;\n}', correct: false },
-                  { label: 'display: block;', code: '.lock-wall {\n  display: block;\n  opacity: 1;\n}', correct: false },
-                  { label: 'display: flex;', code: '.lock-wall {\n  display: flex;\n  opacity: 1;\n}', correct: false }
-                ]
+                readOnly: true,
+                readOnlyCode: '.lock-wall {\n  display: flex;\n  opacity: 1;\n}'
               }
             ]
           }
@@ -2559,7 +2548,7 @@
     },
 
     // ----------------------------------------------------------------
-    // 18. 複合デバッグ最終試験（position + セミコロン / 遮蔽物消去 / 壁消去）
+    // 18. 複合デバッグ最終試験（position + セミコロン / 遮蔽物 z-index:-1 / 壁 translateX）
     // ----------------------------------------------------------------
     {
       id: 'hc-18-combo-debug',
@@ -2578,18 +2567,18 @@
           codeHint: 'position: relative; z-index: 20; background-color: green;'
         },
         {
-          id: 'cover-vanish',
-          title: '遮蔽物を display: none で撤去',
-          achievement: '邪魔なカバーは断捨離',
-          desc: 'display: none; は、要素を画面・レイアウト・当たり判定のすべてから取り除く CSS です。パネルを塞ぐ遮蔽物を消しつつ、パネル末尾のセミコロンを補って緑指定を有効にすることで起動盤が稼働して道が開きます。',
-          codeHint: '.cover { display: none; }'
+          id: 'cover-back',
+          title: '遮蔽物を z-index: -1 で奥へ退避',
+          achievement: '黒子を裏方へ送り返した',
+          desc: 'z-index: -1; は、position 指定と組み合わせて要素の重なり順を奥へ下げる CSS です。遮蔽物をパネルの裏側へ回し、さらにパネル末尾のセミコロン（;）を補えば緑指定が有効になり起動します。',
+          codeHint: '.cover { position: relative; z-index: -1; }'
         },
         {
-          id: 'wall-vanish',
-          title: '封鎖壁を display: none で消去',
-          achievement: 'デバッグの先にあった近道',
-          desc: 'display: none; は、要素そのものを画面と当たり判定から完全削除する CSS です。複合バグのパネルを修理しなくても封鎖壁自体を消去すれば、ゴールまでの直線ルートをそのまま通過できます。',
-          codeHint: '.lock-wall { display: none; }'
+          id: 'wall-slide',
+          title: '封鎖壁を translateX で横スライド',
+          achievement: '起動盤無視の力業スライド',
+          desc: 'transform: translateX(110px); は、要素を元のレイアウト位置から右方向へ平行移動させる CSS です。複合バグのパネル修理をバイパスし、封鎖壁そのものを横へずらせばゴールへ進めます。',
+          codeHint: '.lock-wall { transform: translateX(110px); }'
         }
       ],
       puzzle: {
@@ -2600,33 +2589,37 @@
         hints: [
           'パネルが遮蔽物の裏に隠れており、緑色の指定もブラウザに無視されている。',
           'position: static では z-index が効かない。また直前の行末に区切りが無いと次の行が壊れる。',
-          'panel.css で position: relative; と z-index: 20; にして緑点灯させる（遮蔽物・封鎖壁の消去も可）。'
+          'panel.css で position: relative; ＋セミコロン補完（封鎖壁の横スライド、または Hard で遮蔽物の z-index: -1; も可）しよう。'
         ],
         evaluate: function (vals, helpers) {
           const rawCss = vals['comboPanel:css'] || '';
           const pCss = helpers.extractCssForSelector(rawCss, '.panel') || helpers.extractCss(rawCss);
           const cCss = helpers.extractCssForSelector(rawCss, '.cover');
           const wCss = helpers.extractCss(vals['lockWall:css'] || '');
-          const wGone = helpers.extractLastCssValue(wCss, 'display').toLowerCase() === 'none';
-          const cGone = helpers.extractLastCssValue(cCss, 'display').toLowerCase() === 'none';
+          const wTf = helpers.extractLastCssValue(wCss, 'transform');
+          const wTxMatch = wTf.match(/translateX\s*\(\s*(-?\d+(?:\.\d+)?)px\s*\)/i);
+          const wSlid = !!(wTxMatch && Math.abs(parseFloat(wTxMatch[1])) >= 80);
+          const cPos = (helpers.extractLastCssValue(cCss, 'position') || 'relative').toLowerCase();
+          const cZ = parseInt(helpers.extractLastCssValue(cCss, 'z-index'), 10);
+          const cBack = cPos !== 'static' && Number.isFinite(cZ) && cZ < 0;
           const pos = helpers.extractLastCssValue(pCss, 'position').toLowerCase() || 'static';
           const zi = parseInt(helpers.extractLastCssValue(pCss, 'z-index'), 10);
           const bg = helpers.extractLastCssValue(pCss, 'background-color');
           const bgGreen = helpers.isGreenColorValue(bg);
 
-          if (wGone) {
-            return { passable: true, solutionId: 'wall-vanish', visual: { panelCss: pCss, coverCss: cCss, coverHidden: cGone, wallHidden: true, open: true }, statusLabel: '壁消去' };
+          if (wSlid) {
+            return { passable: true, solutionId: 'wall-slide', visual: { panelCss: pCss, coverCss: cCss, coverHidden: false, wallHidden: false, wallSlid: true, open: true }, statusLabel: '壁スライド' };
           }
-          if (cGone && bgGreen) {
-            return { passable: true, solutionId: 'cover-vanish', visual: { panelCss: pCss, coverCss: cCss, coverHidden: true, wallHidden: false, open: true }, statusLabel: '遮蔽撤去OK!' };
+          if (cBack && bgGreen) {
+            return { passable: true, solutionId: 'cover-back', visual: { panelCss: pCss, coverCss: cCss, coverHidden: false, wallHidden: false, wallSlid: false, open: true }, statusLabel: '遮蔽後退OK!' };
           }
           if (pos !== 'static' && Number.isFinite(zi) && zi > 10 && bgGreen) {
-            return { passable: true, solutionId: 'fix-both', visual: { panelCss: pCss, coverCss: cCss, coverHidden: cGone, wallHidden: false, open: true }, statusLabel: '起動OK!' };
+            return { passable: true, solutionId: 'fix-both', visual: { panelCss: pCss, coverCss: cCss, coverHidden: false, wallHidden: false, wallSlid: false, open: true }, statusLabel: '起動OK!' };
           }
           return {
             passable: false,
             solutionId: null,
-            visual: { panelCss: pCss, coverCss: cCss, coverHidden: cGone, wallHidden: false, open: false },
+            visual: { panelCss: pCss, coverCss: cCss, coverHidden: false, wallHidden: false, wallSlid: false, open: false },
             statusLabel: '停止中',
             blockMsg: '起動パネルがまだ正常に動いていない！2つの原因を確認しよう。'
           };
@@ -2648,22 +2641,21 @@
                 key: 'css',
                 label: 'CSS',
                 fileLabel: 'panel.css',
-                initialCode: '.cover {\n  display: flex;\n}\n.panel {\n  position: static;\n  z-index: 20\n  background-color: green;\n}',
+                initialCode: '.cover {\n  position: relative;\n  z-index: 10;\n}\n.panel {\n  position: static;\n  z-index: 20\n  background-color: green;\n}',
                 template: [
-                  '.cover {\n  display: ',
-                  { id: 'cDisp', options: ['flex', 'none'], initial: 'flex' },
+                  '.cover {\n  position: relative;\n  z-index: ',
+                  { id: 'cZ', options: ['10', '-1'], initial: '10', hardOnly: true, normalValue: '10' },
                   ';\n}\n.panel {\n  position: ',
                   { id: 'pos', options: ['static', 'relative'], initial: 'static' },
-                  ';\n  z-index: ',
-                  { id: 'zi', options: ['20', '1'], initial: '20' },
+                  ';\n  z-index: 20',
                   { id: 'semi', options: ['（なし）', ';'], initial: '（なし）' },
                   '\n  background-color: green;\n}'
                 ],
                 choices: [
-                  { label: 'position: relative; / z-index: 20;', code: '.cover {\n  display: flex;\n}\n.panel {\n  position: relative;\n  z-index: 20;\n  background-color: green;\n}', correct: true },
-                  { label: '.cover { display: none; } / 緑有効', code: '.cover {\n  display: none;\n}\n.panel {\n  position: static;\n  z-index: 20;\n  background-color: green;\n}', correct: true },
-                  { label: 'position: static; / z-index: 20;', code: '.cover {\n  display: flex;\n}\n.panel {\n  position: static;\n  z-index: 20;\n  background-color: green;\n}', correct: false },
-                  { label: 'position: relative; / z-index: 20（区切りなし）', code: '.cover {\n  display: flex;\n}\n.panel {\n  position: relative;\n  z-index: 20\n  background-color: green;\n}', correct: false }
+                  { label: 'position: relative; / z-index: 20;', code: '.cover {\n  position: relative;\n  z-index: 10;\n}\n.panel {\n  position: relative;\n  z-index: 20;\n  background-color: green;\n}', correct: true },
+                  { label: '.cover { z-index: -1; } / 緑有効', code: '.cover {\n  position: relative;\n  z-index: -1;\n}\n.panel {\n  position: static;\n  z-index: 20;\n  background-color: green;\n}', correct: true },
+                  { label: 'position: static; / z-index: 20;', code: '.cover {\n  position: relative;\n  z-index: 10;\n}\n.panel {\n  position: static;\n  z-index: 20;\n  background-color: green;\n}', correct: false },
+                  { label: 'position: relative; / z-index: 20（区切りなし）', code: '.cover {\n  position: relative;\n  z-index: 10;\n}\n.panel {\n  position: relative;\n  z-index: 20\n  background-color: green;\n}', correct: false }
                 ]
               }
             ]
@@ -2684,19 +2676,514 @@
                 key: 'css',
                 label: 'CSS',
                 fileLabel: 'wall.css',
-                initialCode: '.lock-wall {\n  display: flex;\n  opacity: 1;\n}',
+                initialCode: '.lock-wall {\n  display: flex;\n  transform: translateX(0px);\n  opacity: 1;\n}',
                 template: [
-                  '.lock-wall {\n  display: ',
-                  { id: 'disp', options: ['flex', 'none'], initial: 'flex' },
+                  '.lock-wall {\n  display: flex;\n  transform: ',
+                  { id: 'tf', options: ['translateX(0px)', 'translateX(40px)', 'translateX(110px)'], initial: 'translateX(0px)' },
                   ';\n  opacity: ',
-                  { id: 'op', options: ['1', '0'], initial: '1' },
+                  { id: 'op', options: ['1', '0'], initial: '1', hardOnly: true, normalValue: '1' },
                   ';\n}'
                 ],
                 choices: [
-                  { label: 'display: none;', code: '.lock-wall {\n  display: none;\n  opacity: 1;\n}', correct: true },
-                  { label: 'opacity: 0;', code: '.lock-wall {\n  display: flex;\n  opacity: 0;\n}', correct: false },
-                  { label: 'display: block;', code: '.lock-wall {\n  display: block;\n  opacity: 1;\n}', correct: false },
-                  { label: 'display: flex;', code: '.lock-wall {\n  display: flex;\n  opacity: 1;\n}', correct: false }
+                  { label: 'transform: translateX(110px);', code: '.lock-wall {\n  display: flex;\n  transform: translateX(110px);\n  opacity: 1;\n}', correct: true },
+                  { label: 'opacity: 0;', code: '.lock-wall {\n  display: flex;\n  transform: translateX(0px);\n  opacity: 0;\n}', correct: false },
+                  { label: 'transform: translateX(40px);', code: '.lock-wall {\n  display: flex;\n  transform: translateX(40px);\n  opacity: 1;\n}', correct: false },
+                  { label: 'display: block;', code: '.lock-wall {\n  display: block;\n  transform: translateX(0px);\n  opacity: 1;\n}', correct: false }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+
+    // ----------------------------------------------------------------
+    // 19. セレクタ誤記ゲート（.class / #id / div.class）
+    // ----------------------------------------------------------------
+    {
+      id: 'hc-19-selector-typo',
+      course: 'htmlcss',
+      mechanic: 'barrier-gate',
+      sceneType: 'selector-typo',
+      kicker: 'CSS セレクタ基礎',
+      title: '届かないCSSの呪い',
+      desc: 'CSS のセレクタ記法とスペルを正しく直してロック扉を緑点灯させよう。',
+      solutions: [
+        {
+          id: 'dot-class',
+          title: 'クラスセレクタ（.gate-lock）に修正',
+          achievement: 'ドットひとつで世界が開く',
+          desc: 'CSS で HTML の class 属性を指定するときは、名前の先頭にドット（.）を付ける決まりです。さらに綴りミス（gate-lck）を gate-lock へ直すことで初めてスタイルが一致し、扉が開きます。',
+          codeHint: '.gate-lock { background-color: green; }'
+        },
+        {
+          id: 'hash-id',
+          title: 'IDセレクタ（#gate-main）に修正',
+          achievement: '名指しでロックを解除する達人',
+          desc: 'CSS で HTML の id 属性を指定するときは、先頭にシャープ（#）を付けて一意の要素を狙います。id="gate-main" と一致する #gate-main を選べば、確実に緑色の指定が効いて開門します。',
+          codeHint: '#gate-main { background-color: green; }'
+        },
+        {
+          id: 'combo-selector',
+          title: 'タグ＋クラス（div.gate-lock）に修正',
+          achievement: '念入りに的を絞るスナイパー',
+          desc: 'div.gate-lock のようにタグ名とクラス名を続けると、そのタグかつ指定クラスの要素だけにスタイルを当てられます。先頭にタグ名を添えた正確な指定で対象を特定し、ロックを解除できます。',
+          codeHint: 'div.gate-lock { background-color: green; }'
+        }
+      ],
+      puzzle: {
+        mission: 'セレクタの誤記を直して扉を緑点灯させ、ゴール（G）へ向かおう。',
+        startPos: { x: 28, y: 112 },
+        goalRect: { x: 334, y: 108, w: 46, h: 48 },
+        defaultSelectedObjId: 'lockGate',
+        hints: [
+          'HTML の要素には id="gate-main" と class="gate-lock" が付いている。',
+          'CSS で class を選ぶときは先頭に .、id を選ぶときは先頭に # が必要で、1文字でも綴りが違うと効かない。',
+          '.gate-lock ／ #gate-main ／ div.gate-lock のいずれかで背景を green にしよう。'
+        ],
+        evaluate: function (vals, helpers) {
+          const rawCss = vals['lockGate:css'] || '';
+          const cleanCss = typeof helpers.stripCssComments === 'function' ? helpers.stripCssComments(rawCss) : rawCss;
+          const resolved = helpers.resolveSpecificityCss(cleanCss, { id: 'gate-main', classes: ['gate-lock'], tag: 'div' });
+          const bg = resolved['background-color'] || '';
+          const isGreen = helpers.isGreenColorValue(bg);
+
+          if (isGreen) {
+            let solId = 'dot-class';
+            if (/#gate-main\b/i.test(cleanCss)) solId = 'hash-id';
+            else if (/\bdiv\.gate-lock\b/i.test(cleanCss)) solId = 'combo-selector';
+            return { passable: true, solutionId: solId, visual: { open: true }, statusLabel: 'OPEN!' };
+          }
+          return {
+            passable: false,
+            solutionId: null,
+            visual: { open: false },
+            statusLabel: 'LOCKED',
+            blockMsg: 'CSS セレクタが HTML の要素に届いていない！先頭記号と綴りを確認しよう。'
+          };
+        },
+        objects: [
+          {
+            id: 'lockGate',
+            name: 'ロック扉',
+            assetKey: 'door',
+            x: 174,
+            y: 86,
+            w: 76,
+            h: 106,
+            editable: true,
+            isCustomRender: true,
+            tabs: [
+              {
+                key: 'html',
+                label: 'HTML',
+                fileLabel: 'gate.html',
+                readOnly: true,
+                readOnlyCode: '<div id="gate-main" class="gate-lock">\n  LOCKED\n</div>'
+              },
+              {
+                key: 'css',
+                label: 'CSS',
+                fileLabel: 'gate.css',
+                initialCode: 'gate-lck {\n  background-color: green;\n}',
+                template: [
+                  { id: 'prefix', options: ['（なし）', '.', '#', 'div.'], initial: '（なし）' },
+                  { id: 'name', options: ['gate-lck', 'gate-lock', 'gate-main'], initial: 'gate-lck' },
+                  ' {\n  background-color: ',
+                  { id: 'col', options: ['green', 'red'], initial: 'green', hardOnly: true, normalValue: 'green' },
+                  ';\n}'
+                ],
+                choices: [
+                  { label: '.gate-lock { background-color: green; }', code: '.gate-lock {\n  background-color: green;\n}', correct: true },
+                  { label: '#gate-main { background-color: green; }', code: '#gate-main {\n  background-color: green;\n}', correct: true },
+                  { label: 'div.gate-lock { background-color: green; }', code: 'div.gate-lock {\n  background-color: green;\n}', correct: true },
+                  { label: '#gate-lock { background-color: green; }', code: '#gate-lock {\n  background-color: green;\n}', correct: false }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+
+    // ----------------------------------------------------------------
+    // 20. はみ出す案内バナー（<br> / <p>分割 / white-space: normal）
+    // ----------------------------------------------------------------
+    {
+      id: 'hc-20-br-wrap',
+      course: 'htmlcss',
+      mechanic: 'barrier-gate',
+      sceneType: 'br-wrap',
+      kicker: 'HTML 改行基礎',
+      title: '通路を塞ぐ長文バナー',
+      desc: '改行されず横にはみ出して通路を塞いでいる案内文を、読みやすく折り返そう。',
+      solutions: [
+        {
+          id: 'br-tag',
+          title: '<br> タグで改行を挿入',
+          achievement: 'ここぞの一行カット職人',
+          desc: '<br> は、同じ段落の途中で強制的に改行を入れるための HTML タグです。長すぎる案内文の区切りに <br> を入れることで横幅が半分ほどに収まり、通路のスペースが空きます。',
+          codeHint: '重要ミーティング！<br>全員10F集合！'
+        },
+        {
+          id: 'p-split',
+          title: '<p> 段落を 2 つに分割',
+          achievement: '読みやすい文章構成の優等生',
+          desc: '<p> タグは文章の「段落（ブロック）」を表す HTML 要素で、段落ごとに自動で改行と余白が入ります。一文を </p><p> で 2 つの段落に分けると意味構造も整い、バナーがコンパクトに収まります。',
+          codeHint: '</p><p>'
+        },
+        {
+          id: 'css-wrap',
+          title: 'white-space: normal で自動折り返し',
+          achievement: '画面幅に優しい自動改行派',
+          desc: 'white-space: normal; は、親の幅に合わせてブラウザが自動でテキストを折り返す CSS です。改行禁止（nowrap）を解除して最大幅を制限すれば、HTML を触らずとも文章がスッキリ収まります。',
+          codeHint: 'white-space: normal;'
+        }
+      ],
+      puzzle: {
+        mission: 'はみ出した案内バナーを折り返して通路を空け、ゴール（G）へ向かおう。',
+        startPos: { x: 24, y: 112 },
+        goalRect: { x: 334, y: 108, w: 46, h: 48 },
+        defaultSelectedObjId: 'banner',
+        hints: [
+          '1行に伸びきった案内バナーが廊下を横方向に塞いでいる。',
+          'HTML なら <br> や </p><p> で行を分けられる。CSS なら white-space を確認しよう。',
+          'banner.html で改行を入れるか、banner.css で white-space: normal;（max-width: 120px;）にしよう。'
+        ],
+        evaluate: function (vals, helpers) {
+          const rawHtml = helpers.stripHtmlComments(vals['banner:html'] || '');
+          const css = helpers.extractCss(vals['banner:css'] || '');
+          const ws = helpers.extractLastCssValue(css, 'white-space').toLowerCase();
+          const mwMatch = helpers.extractLastCssValue(css, 'max-width').match(/^(\d+(?:\.\d+)?)px$/i);
+          const mwOk = !mwMatch || parseFloat(mwMatch[1]) <= 180;
+
+          if (/<br\s*\/?>/i.test(rawHtml)) {
+            return { passable: true, solutionId: 'br-tag', visual: { wrapped: true, label: '本日19時から重要ミーティング！\n全員10F集合！' }, statusLabel: '改行OK' };
+          }
+          if (/^<p\b/i.test(rawHtml.trim()) && /<\/p>\s*<p\b[^>]*>/i.test(rawHtml) && /<\/p>\s*$/i.test(rawHtml.trim())) {
+            return { passable: true, solutionId: 'p-split', visual: { wrapped: true, label: '本日19時から重要ミーティング！\n\n全員10F集合！' }, statusLabel: '段落分割OK' };
+          }
+          if ((ws === 'normal' || ws === 'pre-wrap') && mwOk) {
+            return { passable: true, solutionId: 'css-wrap', visual: { wrapped: true, label: '本日19時から\n重要ミーティング！\n全員10F集合！' }, statusLabel: '自動折返OK' };
+          }
+          return {
+            passable: false,
+            solutionId: null,
+            visual: { wrapped: false, label: '本日19時から重要ミーティング！全員10F集合！' },
+            statusLabel: 'はみ出し中',
+            blockMsg: '案内バナーが 1 行に伸びきって通路を塞いでいる！'
+          };
+        },
+        objects: [
+          {
+            id: 'banner',
+            name: '案内バナー',
+            assetKey: 'sign',
+            x: 108,
+            y: 104,
+            w: 196,
+            h: 56,
+            editable: true,
+            isCustomRender: true,
+            tabs: [
+              {
+                key: 'html',
+                label: 'HTML',
+                fileLabel: 'banner.html',
+                initialCode: '<p class="banner">本日19時から重要ミーティング！全員10F集合！</p>',
+                template: [
+                  '<',
+                  { id: 'tag', options: ['p', 'div'], initial: 'p', hardOnly: true, normalValue: 'p' },
+                  ' class="banner">本日19時から重要ミーティング！',
+                  { id: 'sep', options: ['（なし）', '<br>', '</p><p>'], initial: '（なし）' },
+                  '全員10F集合！',
+                  { closeOf: 'tag' }
+                ],
+                choices: [
+                  { label: '<br> で改行する', code: '<p class="banner">本日19時から重要ミーティング！<br>全員10F集合！</p>', correct: true },
+                  { label: '</p><p> で段落を分ける', code: '<p class="banner">本日19時から重要ミーティング！</p><p>全員10F集合！</p>', correct: true },
+                  { label: '改行なしのまま', code: '<p class="banner">本日19時から重要ミーティング！全員10F集合！</p>', correct: false },
+                  { label: '<span> で囲む', code: '<p class="banner">本日19時から重要ミーティング！<span>全員10F集合！</span></p>', correct: false }
+                ]
+              },
+              {
+                key: 'css',
+                label: 'CSS',
+                fileLabel: 'banner.css',
+                initialCode: '.banner {\n  white-space: nowrap;\n  max-width: 120px;\n}',
+                template: [
+                  '.banner {\n  white-space: ',
+                  { id: 'ws', options: ['nowrap', 'normal', 'pre-wrap'], initial: 'nowrap' },
+                  ';\n  max-width: ',
+                  { id: 'mw', options: ['120px', '320px'], initial: '120px', hardOnly: true, normalValue: '120px' },
+                  ';\n}'
+                ],
+                choices: [
+                  { label: 'white-space: normal;', code: '.banner {\n  white-space: normal;\n  max-width: 120px;\n}', correct: true },
+                  { label: 'white-space: pre-wrap;', code: '.banner {\n  white-space: pre-wrap;\n  max-width: 120px;\n}', correct: true },
+                  { label: 'white-space: nowrap;', code: '.banner {\n  white-space: nowrap;\n  max-width: 120px;\n}', correct: false },
+                  { label: 'max-width: 320px;', code: '.banner {\n  white-space: nowrap;\n  max-width: 320px;\n}', correct: false }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+
+    // ----------------------------------------------------------------
+    // 21. 散らばった備品リスト（<ul><li> / <ol><li> / flex-direction: column）
+    // ----------------------------------------------------------------
+    {
+      id: 'hc-21-list-order',
+      course: 'htmlcss',
+      mechanic: 'barrier-gate',
+      sceneType: 'list-order',
+      kicker: 'HTML リスト基礎',
+      title: '散らかった備品リスト',
+      desc: '横に広がって通路を塞ぐ備品を、リスト構造や縦並びでコンパクトに片付けよう。',
+      solutions: [
+        {
+          id: 'ul-list',
+          title: '<ul><li> で箇条書きリスト化',
+          achievement: '整理整頓のプロフェッショナル',
+          desc: '<ul> と <li> は、順序のない箇条書きリストを作るための HTML タグです。span で横並びになっていた備品を正しいリスト構造に直すと、縦に整列してスッキリ通路が空きます。',
+          codeHint: '<ul><li>PC</li>...</ul>'
+        },
+        {
+          id: 'ol-list',
+          title: '<ol><li> で番号付きリスト化',
+          achievement: '手順書まで作れる几帳面派',
+          desc: '<ol> と <li> は、連番の付いた手順リストを作るための HTML タグです。準備順に並んだ備品を番号付きリストへ変換することで視認性が上がり、縦に収まって通行できます。',
+          codeHint: '<ol><li>PC</li>...</ol>'
+        },
+        {
+          id: 'flex-column',
+          title: 'flex-direction: column で縦並び化',
+          achievement: '見た目だけ高速で縦積み完了',
+          desc: 'flex-direction: column; は、Flexbox の子要素を横ではなく縦方向へ並べる CSS です。HTML タグを変えずに並び方向だけ縦へ切り替えても幅がスリムになり、廊下を通過できます。',
+          codeHint: 'display: flex; flex-direction: column;'
+        }
+      ],
+      puzzle: {
+        mission: '横に散らかった備品を縦に片付け、ゴール（G）へ向かおう。',
+        startPos: { x: 24, y: 112 },
+        goalRect: { x: 334, y: 108, w: 46, h: 48 },
+        defaultSelectedObjId: 'items',
+        hints: [
+          '備品 3 つが横一列に広がっていて通れない。',
+          'HTML のリストは親が <ul> または <ol> で、各項目には <li> を使うのがルールだぞ。',
+          'items.html を <ul>/<ol>＋<li> にするか、items.css で flex-direction: column; にしよう。'
+        ],
+        evaluate: function (vals, helpers) {
+          const rawHtml = helpers.stripHtmlComments(vals['items:html'] || '');
+          const css = helpers.extractCss(vals['items:css'] || '');
+          const liCount = (rawHtml.match(/<li\b[^>]*>[\s\S]*?<\/li>/gi) || []).length;
+          const isUl = /^<ul\b/i.test(rawHtml.trim()) && /<\/ul>\s*$/i.test(rawHtml.trim());
+          const isOl = /^<ol\b/i.test(rawHtml.trim()) && /<\/ol>\s*$/i.test(rawHtml.trim());
+          const isFlex = isFlexDisplay(css);
+          const dir = helpers.extractLastCssValue(css, 'flex-direction').toLowerCase();
+
+          if (isOl && liCount >= 3) {
+            return { passable: true, solutionId: 'ol-list', visual: { ordered: true, numbered: true }, statusLabel: '番号リストOK' };
+          }
+          if (isUl && liCount >= 3) {
+            return { passable: true, solutionId: 'ul-list', visual: { ordered: true, numbered: false }, statusLabel: '箇条書きOK' };
+          }
+          if (isFlex && dir === 'column') {
+            return { passable: true, solutionId: 'flex-column', visual: { ordered: true, numbered: false }, statusLabel: '縦並びOK' };
+          }
+          return {
+            passable: false,
+            solutionId: null,
+            visual: { ordered: false, numbered: false },
+            statusLabel: '横並び中',
+            blockMsg: '備品が横に広がったまま通れない！<ul>/<ol>＋<li> か縦並び CSS を試そう。'
+          };
+        },
+        objects: [
+          {
+            id: 'items',
+            name: '備品ボックス',
+            assetKey: 'box',
+            x: 118,
+            y: 96,
+            w: 174,
+            h: 72,
+            editable: true,
+            isCustomRender: true,
+            tabs: [
+              {
+                key: 'html',
+                label: 'HTML',
+                fileLabel: 'items.html',
+                initialCode: '<div class="items">\n  <span>PC</span>\n  <span>電源</span>\n  <span>配線</span>\n</div>',
+                template: [
+                  '<',
+                  { id: 'wrap', options: ['div', 'ul', 'ol'], initial: 'div' },
+                  ' class="items">\n  ',
+                  {
+                    id: 'children',
+                    options: [
+                      '<span>PC</span>\n  <span>電源</span>\n  <span>配線</span>',
+                      '<li>PC</li>\n  <li>電源</li>\n  <li>配線</li>'
+                    ],
+                    initial: '<span>PC</span>\n  <span>電源</span>\n  <span>配線</span>'
+                  },
+                  '\n',
+                  { closeOf: 'wrap' }
+                ],
+                choices: [
+                  { label: '<ul><li>...</li></ul>', code: '<ul class="items">\n  <li>PC</li>\n  <li>電源</li>\n  <li>配線</li>\n</ul>', correct: true },
+                  { label: '<ol><li>...</li></ol>', code: '<ol class="items">\n  <li>PC</li>\n  <li>電源</li>\n  <li>配線</li>\n</ol>', correct: true },
+                  { label: '<ul><span>...</span></ul>', code: '<ul class="items">\n  <span>PC</span>\n  <span>電源</span>\n  <span>配線</span>\n</ul>', correct: false },
+                  { label: '<div><span>...</span></div>', code: '<div class="items">\n  <span>PC</span>\n  <span>電源</span>\n  <span>配線</span>\n</div>', correct: false }
+                ]
+              },
+              {
+                key: 'css',
+                label: 'CSS',
+                fileLabel: 'items.css',
+                initialCode: '.items {\n  display: flex;\n  flex-direction: row;\n}',
+                template: [
+                  '.items {\n  display: ',
+                  { id: 'disp', options: ['flex', 'block'], initial: 'flex', hardOnly: true, normalValue: 'flex' },
+                  ';\n  flex-direction: ',
+                  { id: 'dir', options: ['row', 'column'], initial: 'row' },
+                  ';\n}'
+                ],
+                choices: [
+                  { label: 'flex-direction: column;', code: '.items {\n  display: flex;\n  flex-direction: column;\n}', correct: true },
+                  { label: 'flex-direction: row;', code: '.items {\n  display: flex;\n  flex-direction: row;\n}', correct: false },
+                  { label: 'display: block; flex-direction: column;', code: '.items {\n  display: block;\n  flex-direction: column;\n}', correct: false },
+                  { label: 'opacity: 0;', code: '.items {\n  display: flex;\n  opacity: 0;\n}', correct: false }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+
+    // ----------------------------------------------------------------
+    // 22. バラバラの荷物箱（<div class="group"> / <section> / margin-left: auto）
+    // ----------------------------------------------------------------
+    {
+      id: 'hc-22-div-group',
+      course: 'htmlcss',
+      mechanic: 'barrier-gate',
+      sceneType: 'div-group',
+      kicker: 'HTML グループ化',
+      title: '通路の箱をまとめて移動',
+      desc: '荷物をコンテナタグでひとまとまりにし、まとめて右端へ片付けて道を開こう。',
+      solutions: [
+        {
+          id: 'div-flex-end',
+          title: '<div> でまとめ flex-end で右寄せ',
+          achievement: '段ボール梱包のスペシャリスト',
+          desc: '<div> は複数の要素をひとつの塊（コンテナ）としてまとめる基本の HTML タグです。箱を <div> で囲んで親に justify-content: flex-end; を効かせると、荷物全体を一括で右端へ動かせます。',
+          codeHint: '<div class="group">...</div> / justify-content: flex-end;'
+        },
+        {
+          id: 'section-group',
+          title: '<section> で意味付きグループ化',
+          achievement: 'セマンティック梱包の達人',
+          desc: '<section> は関連する要素同士を「意味のある一つの区画」としてまとめる HTML タグです。ただの箱まとめに留まらず文書の構造が伝わりやすくなり、同じく右端へまとめて退避できます。',
+          codeHint: '<section class="group">...</section>'
+        },
+        {
+          id: 'div-margin-auto',
+          title: 'margin-left: auto で右端へ押し出し',
+          achievement: '左の余白で押す省エネ引っ越し',
+          desc: 'Flex 子要素に margin-left: auto; を指定すると、空いている横幅すべてを左側の余白へ吸い込んで要素が右端にピタリと寄ります。<div> でまとめた荷物に使うと親の設定を変えずに片付きます。',
+          codeHint: '.group { margin-left: auto; }'
+        }
+      ],
+      puzzle: {
+        mission: 'HTML で箱A・箱Bをグループ化し、CSS で右端へ片付けてゴール（G）へ向かおう。（両方修正が必要）',
+        startPos: { x: 24, y: 112 },
+        goalRect: { x: 334, y: 108, w: 46, h: 48 },
+        defaultSelectedObjId: 'cargo',
+        hints: [
+          '今はインライン要素（<span>）で囲まれているため、ブロックの塊として正しく整理できていない。',
+          'cargo.html で <div> か <section> に変えてまとめよう。',
+          'cargo.css で justify-content: flex-end;（Hard では margin-left: auto; も可）にして右へ寄せよう。'
+        ],
+        evaluate: function (vals, helpers) {
+          const rawHtml = helpers.stripHtmlComments(vals['cargo:html'] || '');
+          const rawCss = vals['cargo:css'] || '';
+          const roomCss = helpers.extractCssForSelector(rawCss, '.room') || helpers.extractCss(rawCss);
+          const groupCss = helpers.extractCssForSelector(rawCss, '.group');
+          const hasDiv = /<div\b[^>]*class\s*=\s*(?:"[^"]*\bgroup\b[^"]*"|'[^']*\bgroup\b[^']*')[^>]*>[\s\S]*<\/div>/i.test(rawHtml);
+          const hasSection = /<section\b[^>]*class\s*=\s*(?:"[^"]*\bgroup\b[^"]*"|'[^']*\bgroup\b[^']*')[^>]*>[\s\S]*<\/section>/i.test(rawHtml);
+          const grouped = hasDiv || hasSection;
+          const isFlex = isFlexDisplay(roomCss);
+          const jcEnd = helpers.extractLastCssValue(roomCss, 'justify-content').toLowerCase() === 'flex-end';
+          const mlAuto = helpers.extractLastCssValue(groupCss, 'margin-left').toLowerCase() === 'auto';
+          const movedRight = isFlex && (jcEnd || mlAuto);
+
+          if (grouped && movedRight) {
+            const solId = mlAuto ? 'div-margin-auto' : hasSection ? 'section-group' : 'div-flex-end';
+            return { passable: true, solutionId: solId, visual: { grouped: true, movedRight: true }, statusLabel: '片付け完了！' };
+          }
+          return {
+            passable: false,
+            solutionId: null,
+            visual: { grouped: grouped, movedRight: movedRight },
+            statusLabel: grouped ? 'まとめ済・未移動' : '未グループ化',
+            blockMsg: !grouped
+              ? '箱が <span> のままでブロックとしてまとまっていない！<div> か <section> で囲もう。'
+              : '箱はまとまった！あとは CSS で右端（flex-end / margin-left: auto）へ寄せよう。'
+          };
+        },
+        objects: [
+          {
+            id: 'cargo',
+            name: '荷物コンテナ',
+            assetKey: 'box',
+            x: 112,
+            y: 96,
+            w: 178,
+            h: 64,
+            editable: true,
+            isCustomRender: true,
+            tabs: [
+              {
+                key: 'html',
+                label: 'HTML',
+                fileLabel: 'cargo.html',
+                initialCode: '<div class="room">\n  <span class="group">\n    <div>箱A</div>\n    <div>箱B</div>\n  </span>\n</div>',
+                template: [
+                  '<div class="room">\n  <',
+                  { id: 'wrap', options: ['span', 'div', 'section'], initial: 'span' },
+                  ' class="group">\n    <div>箱A</div>\n    <div>箱B</div>\n  ',
+                  { closeOf: 'wrap' },
+                  '\n</div>'
+                ],
+                choices: [
+                  { label: '<div class="group">...</div>', code: '<div class="room">\n  <div class="group">\n    <div>箱A</div>\n    <div>箱B</div>\n  </div>\n</div>', correct: true },
+                  { label: '<section class="group">...</section>', code: '<div class="room">\n  <section class="group">\n    <div>箱A</div>\n    <div>箱B</div>\n  </section>\n</div>', correct: true },
+                  { label: '<span class="group">...</span>', code: '<div class="room">\n  <span class="group">\n    <div>箱A</div>\n    <div>箱B</div>\n  </span>\n</div>', correct: false },
+                  { label: '<br> で分けるだけ', code: '<div class="room">\n  <span>箱A</span><br><span>箱B</span>\n</div>', correct: false }
+                ]
+              },
+              {
+                key: 'css',
+                label: 'CSS',
+                fileLabel: 'cargo.css',
+                initialCode: '.room {\n  display: flex;\n  justify-content: flex-start;\n}\n.group {\n  margin-left: 0px;\n}',
+                template: [
+                  '.room {\n  display: flex;\n  justify-content: ',
+                  { id: 'jc', options: ['flex-start', 'flex-end'], initial: 'flex-start' },
+                  ';\n}\n.group {\n  margin-left: ',
+                  { id: 'ml', options: ['0px', 'auto'], initial: '0px', hardOnly: true, normalValue: '0px' },
+                  ';\n}'
+                ],
+                choices: [
+                  { label: 'justify-content: flex-end;', code: '.room {\n  display: flex;\n  justify-content: flex-end;\n}\n.group {\n  margin-left: 0px;\n}', correct: true },
+                  { label: 'margin-left: auto;', code: '.room {\n  display: flex;\n  justify-content: flex-start;\n}\n.group {\n  margin-left: auto;\n}', correct: true },
+                  { label: 'justify-content: flex-start;', code: '.room {\n  display: flex;\n  justify-content: flex-start;\n}\n.group {\n  margin-left: 0px;\n}', correct: false },
+                  { label: 'margin-left: 0px;', code: '.room {\n  display: flex;\n  justify-content: flex-start;\n}\n.group {\n  margin-left: 0px;\n}', correct: false }
                 ]
               }
             ]

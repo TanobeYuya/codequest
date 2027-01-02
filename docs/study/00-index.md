@@ -14,7 +14,7 @@ flowchart TD
     CSS --> BgImg["assets/bg/*.jpg (ステージ背景4種)"]
     Boot --> Sound["js/sound.js (Web Audio SEエンジン)"]
     Boot --> Score["js/score.js (スコア計算 / ランキング)"]
-    Boot --> Puzzles["data/puzzles.js (チュートリアル＋1周目18問)"]
+    Boot --> Puzzles["data/puzzles.js (チュートリアル＋1周目22問)"]
     Boot --> PuzzlesBS["data/puzzles-bootstrap.js (2周目BS5 12問)"]
     Boot --> Boss["data/boss.js (1F講師陣実技: 1周目5種＋2周目4種)"]
     Boot --> Story["data/story.js (Tech0 10F→1F脱出シナリオ)"]

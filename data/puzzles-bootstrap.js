@@ -5,7 +5,7 @@
  * - 1周目（HTML & CSS編）をクリアすると解放される2周目コース専用データ。
  * - 外部CDNは一切読み込まず、Bootstrap 5 のユーティリティクラスを
  *   ゲーム内ロジック＆スタイルで安全に評価・可視化する（CSP connect-src 'none' 準拠）。
- * - 毎回ランダムに 9問抽選（＋10F Bootstrapボスで計10ステージ）。
+ * - 毎回ランダムに 9問抽選（＋1F Bootstrapボスで計10ステージ）。
  * - 全ステージの解法は最大3つまで（solutions 配列で明示）。
  * ====================================================================
  */
@@ -471,7 +471,7 @@
     },
 
     // ----------------------------------------------------------------
-    // BS-05: 溢れる濁流（overflow-hidden / overflow-clip / d-none）
+    // BS-05: 溢れる濁流（overflow-hidden / overflow-clip / overflow-y-hidden）
     // ----------------------------------------------------------------
     {
       id: 'bs-05-overflow-flood',
@@ -497,11 +497,11 @@
           codeHint: 'class="tank overflow-clip"'
         },
         {
-          id: 'water-dnone',
-          title: '濁流に d-none で消去',
-          achievement: '蒸発ボタンをポチッ',
-          desc: 'd-none は、要素を描画・レイアウト・当たり判定のすべてから消し去る Bootstrap クラス（display: none 相当）です。溢れていた濁流そのものに指定することで水害が完全に消滅します。',
-          codeHint: 'class="water d-none"'
+          id: 'overflow-y-hidden',
+          title: 'overflow-y-hidden で縦の溢れを遮断',
+          achievement: '縦方向ダムの専門技師',
+          desc: 'overflow-y-hidden は、要素の上下（縦方向）にはみ出した中身だけを切り取って隠す Bootstrap クラスです。下へ溢れ出していた濁流を枠でピタッと止めることで、通路を安全に渡れるようになります。',
+          codeHint: 'class="tank overflow-y-hidden"'
         }
       ],
       puzzle: {
@@ -511,8 +511,8 @@
         defaultSelectedObjId: 'tank',
         hints: [
           '水槽が overflow-visible になっているため濁流が下に溢れている。',
-          '水槽のクラスを overflow-hidden または overflow-clip に変えてみよう。',
-          '濁流要素の HTML に d-none を指定しても突破できる！'
+          'はみ出しを隠すには overflow-hidden / overflow-clip / overflow-y-hidden のいずれかが使える。',
+          '水槽コンテナの HTML で overflow クラスを切り替えてから「できた！」を押そう！'
         ],
         evaluate: function (vals) {
           const tankHtml = vals['tank:html'] || '';
@@ -523,8 +523,8 @@
           if (hasCls(tankHtml, 'overflow-clip')) {
             return { passable: true, solutionId: 'overflow-clip', visual: { floodMode: 'clipped' }, statusLabel: 'クリップ済' };
           }
-          if (hasCls(waterHtml, 'd-none')) {
-            return { passable: true, solutionId: 'water-dnone', visual: { floodMode: 'hidden' }, statusLabel: 'd-none 消去' };
+          if (hasCls(tankHtml, 'overflow-y-hidden')) {
+            return { passable: true, solutionId: 'overflow-y-hidden', visual: { floodMode: 'clipped' }, statusLabel: '縦溢れ遮断' };
           }
           const transparent = hasCls(waterHtml, 'opacity-0');
           return {
@@ -554,14 +554,14 @@
                 initialCode: '<div class="tank overflow-visible">水槽</div>',
                 template: [
                   '<div class="tank ',
-                  { id: 'ov', options: ['overflow-visible', 'overflow-hidden', 'overflow-clip', 'overflow-auto'], initial: 'overflow-visible' },
+                  { id: 'ov', options: ['overflow-visible', 'overflow-hidden', 'overflow-clip', 'overflow-y-hidden', 'overflow-auto'], initial: 'overflow-visible' },
                   '">水槽</div>'
                 ],
                 choices: [
                   { label: 'overflow-hidden', code: '<div class="tank overflow-hidden">水槽</div>', correct: true },
                   { label: 'overflow-clip', code: '<div class="tank overflow-clip">水槽</div>', correct: true },
-                  { label: 'overflow-visible', code: '<div class="tank overflow-visible">水槽</div>', correct: false },
-                  { label: 'opacity-0', code: '<div class="tank opacity-0">水槽</div>', correct: false }
+                  { label: 'overflow-y-hidden', code: '<div class="tank overflow-y-hidden">水槽</div>', correct: true },
+                  { label: 'overflow-visible', code: '<div class="tank overflow-visible">水槽</div>', correct: false }
                 ]
               },
               { key: 'css', label: 'CSS', fileLabel: 'bootstrap.css', readOnly: true, readOnlyCode: '/* Bootstrap overflow utilities */' }
@@ -585,14 +585,14 @@
                 initialCode: '<div class="water d-block">濁流</div>',
                 template: [
                   '<div class="water ',
-                  { id: 'w', options: ['d-block', 'd-none', 'opacity-0'], initial: 'd-block' },
+                  { id: 'w', options: ['d-block', 'opacity-0', 'invisible'], initial: 'd-block' },
                   '">濁流</div>'
                 ],
                 choices: [
-                  { label: 'class="water d-none"', code: '<div class="water d-none">濁流</div>', correct: true },
                   { label: 'class="water opacity-0"', code: '<div class="water opacity-0">濁流</div>', correct: false },
                   { label: 'class="water d-block"', code: '<div class="water d-block">濁流</div>', correct: false },
-                  { label: 'class="water invisible"', code: '<div class="water invisible">濁流</div>', correct: false }
+                  { label: 'class="water invisible"', code: '<div class="water invisible">濁流</div>', correct: false },
+                  { label: 'class="water overflow-visible"', code: '<div class="water overflow-visible">濁流</div>', correct: false }
                 ]
               },
               { key: 'css', label: 'CSS', fileLabel: 'water.css', readOnly: true, readOnlyCode: '/* Bootstrap display utilities */' }
@@ -705,7 +705,7 @@
     },
 
     // ----------------------------------------------------------------
-    // BS-07: 壁裏の鍵（鍵 z-3 / 壁 z-n1 / 壁 d-none）
+    // BS-07: 壁裏の鍵（鍵 z-3 / 壁 z-n1 / 壁 z-0）
     // ----------------------------------------------------------------
     {
       id: 'bs-07-zindex-key',
@@ -731,11 +731,11 @@
           codeHint: 'class="cover-wall position-relative z-n1"'
         },
         {
-          id: 'wall-dnone',
-          title: '壁に d-none で消去',
-          achievement: '壁を掘らずに消す解体屋',
-          desc: 'd-none は、要素を画面からもレイアウトからも完全に取り除く Bootstrap クラス（display: none 相当）です。邪魔な壁自体を消去すれば奥の鍵がそのまま露出し、ラクに回収できます。',
-          codeHint: 'class="cover-wall d-none"'
+          id: 'wall-z0',
+          title: '壁を z-0・鍵を z-1 で相対配置',
+          achievement: '1の差で制したレイヤー師',
+          desc: 'Bootstrap の z-* は、同じ position 指定を持つ要素同士の数値の大きさで重なり順を決めます。壁を z-0 に下げつつ鍵を position-relative z-1 にすれば、大きな値を使わずとも鍵が前に出ます。',
+          codeHint: 'wall: z-0 / key: position-relative z-1'
         }
       ],
       puzzle: {
@@ -745,15 +745,12 @@
         defaultSelectedObjId: 'hiddenKey',
         hints: [
           'Bootstrap 5.3 では z-n1, z-0, z-1, z-2, z-3 のクラスで z-index を制御できる。',
-          'position-static のままだと z-3 が効かない！position-relative にしよう。',
-          '鍵を position-relative z-3 ／ 壁を z-n1 ／ 壁を d-none の 3 通りで鍵が取れる！'
+          'position-static のままだと z-3 / z-1 が効かない！position-relative にしよう。',
+          '鍵を position-relative z-3 ／ 壁を z-n1 ／ 壁を z-0 かつ鍵を z-1 の 3 通りで鍵が取れる！'
         ],
         evaluate: function (vals) {
           const keyHtml = vals['hiddenKey:html'] || '';
           const wallHtml = vals['coverWall:html'] || '';
-          if (hasCls(wallHtml, 'd-none')) {
-            return { passable: true, solutionId: 'wall-dnone', visual: { keyOnTop: true, wallHidden: true }, statusLabel: '壁消去' };
-          }
           const keyPosOk = hasCls(keyHtml, 'position-relative') || hasCls(keyHtml, 'position-absolute');
           if (keyPosOk && hasCls(keyHtml, 'z-3')) {
             return { passable: true, solutionId: 'key-z3', visual: { keyOnTop: true, wallHidden: false }, statusLabel: 'z-3 手前！' };
@@ -761,12 +758,17 @@
           if (hasCls(wallHtml, 'z-n1')) {
             return { passable: true, solutionId: 'wall-zn1', visual: { keyOnTop: true, wallHidden: false }, statusLabel: 'z-n1 奥へ！' };
           }
+          if (keyPosOk && hasCls(keyHtml, 'z-1') && hasCls(wallHtml, 'z-0')) {
+            return { passable: true, solutionId: 'wall-z0', visual: { keyOnTop: true, wallHidden: false }, statusLabel: 'z-1 > z-0' };
+          }
           return {
             passable: false,
             solutionId: null,
             visual: { keyOnTop: false, wallHidden: false },
             statusLabel: '鍵が壁裏',
-            blockMsg: !keyPosOk && hasCls(keyHtml, 'z-3') ? 'position-static では z-3 が効かない！' : '鍵が石壁の奥に隠れている。'
+            blockMsg: !keyPosOk && (hasCls(keyHtml, 'z-3') || hasCls(keyHtml, 'z-1'))
+              ? 'position-static では z-* が効かない！'
+              : '鍵が石壁の奥に隠れている。'
           };
         },
         objects: [
@@ -796,7 +798,7 @@
                 choices: [
                   { label: 'position-relative z-3', code: '<div class="hidden-key position-relative z-3">鍵</div>', correct: true },
                   { label: 'position-static z-3', code: '<div class="hidden-key position-static z-3">鍵</div>', correct: false },
-                  { label: 'position-relative z-1', code: '<div class="hidden-key position-relative z-1">鍵</div>', correct: false },
+                  { label: 'position-relative z-1（壁z-0と併用）', code: '<div class="hidden-key position-relative z-1">鍵</div>', correct: true },
                   { label: 'position-static z-0', code: '<div class="hidden-key position-static z-0">鍵</div>', correct: false }
                 ]
               },
@@ -821,12 +823,12 @@
                 initialCode: '<div class="cover-wall position-relative z-2">石壁</div>',
                 template: [
                   '<div class="cover-wall position-relative ',
-                  { id: 'w', options: ['z-2', 'z-n1', 'd-none', 'opacity-0'], initial: 'z-2' },
+                  { id: 'w', options: ['z-2', 'z-0', 'z-n1', 'opacity-0'], initial: 'z-2' },
                   '">石壁</div>'
                 ],
                 choices: [
                   { label: 'z-n1（奥へ下げる）', code: '<div class="cover-wall position-relative z-n1">石壁</div>', correct: true },
-                  { label: 'd-none（消去）', code: '<div class="cover-wall position-relative d-none">石壁</div>', correct: true },
+                  { label: 'z-0（鍵をz-1と併用）', code: '<div class="cover-wall position-relative z-0">石壁</div>', correct: true },
                   { label: 'opacity-0', code: '<div class="cover-wall position-relative opacity-0">石壁</div>', correct: false },
                   { label: 'z-2', code: '<div class="cover-wall position-relative z-2">石壁</div>', correct: false }
                 ]
@@ -970,7 +972,7 @@
     },
 
     // ----------------------------------------------------------------
-    // BS-09: BS5 ボタン解除（btn-primary 有効化 / btn-success 有効化 / ゲート d-none）
+    // BS-09: BS5 ボタン解除（btn-primary 有効化 / btn-success 有効化 / btn-outline-primary 有効化）
     // ----------------------------------------------------------------
     {
       id: 'bs-09-button-gate',
@@ -996,22 +998,22 @@
           codeHint: '<button class="btn btn-success">開門</button>'
         },
         {
-          id: 'gate-dnone',
-          title: 'ゲートに d-none で消去',
-          achievement: 'ボタンを無視した力技',
-          desc: 'd-none は、要素を画面上からも空間上からも完全に消す Bootstrap クラス（display: none 相当）です。スイッチを直さなくても鉄格子ゲートそのものに付ければ、扉ごと消えて通り抜けられます。',
-          codeHint: 'class="gate d-none"'
+          id: 'btn-outline',
+          title: 'btn-outline-primary でスマート起動',
+          achievement: '枠線派のスタイリッシュ開門',
+          desc: 'btn-outline-primary は、塗りつぶしではなく枠線デザインで表現する Bootstrap ボタン用クラスです。disabled クラスと属性を外して有効化すれば、通常のボタンと同様にゲートが開きます。',
+          codeHint: '<button class="btn btn-outline-primary">開門</button>'
         }
       ],
       puzzle: {
-        mission: 'BS5 ボタンを起動するかゲートを消してゴール（G）へ向かおう。',
+        mission: 'BS5 ボタンの無効化を解除して鉄格子を開け、ゴール（G）へ向かおう。',
         startPos: { x: 36, y: 102 },
         goalRect: { x: 334, y: 94, w: 46, h: 50 },
         defaultSelectedObjId: 'switchBtn',
         hints: [
           'ボタンには disabled クラスと disabled 属性の両方が付いているぞ。',
           'btn クラスを残しつつ disabled を両方外すとボタンが押せるようになる。',
-          'btn btn-primary ／ btn btn-success で開門、またはゲートに d-none でも突破できる！'
+          'btn-primary ／ btn-success ／ btn-outline-primary のどれかで「できた！」を押そう！'
         ],
         evaluate: function (vals, helpers) {
           const btnHtml = vals['switchBtn:html'] || '';
@@ -1022,15 +1024,15 @@
           const noDisabledCls = !hasCls(btnHtml, 'disabled');
 
           if (parsed.tag === 'button' && noDisabledAttr && noDisabledCls && hasCls(btnHtml, 'btn')) {
+            if (hasCls(btnHtml, 'btn-outline-primary')) {
+              return { passable: true, solutionId: 'btn-outline', visual: { btnUnlocked: true, gateMode: 'opened' }, statusLabel: 'btn-outline 開門' };
+            }
             if (hasCls(btnHtml, 'btn-success')) {
               return { passable: true, solutionId: 'btn-success', visual: { btnUnlocked: true, gateMode: 'opened' }, statusLabel: 'btn-success 開門' };
             }
             if (hasCls(btnHtml, 'btn-primary')) {
               return { passable: true, solutionId: 'btn-primary', visual: { btnUnlocked: true, gateMode: 'opened' }, statusLabel: 'btn-primary 開門' };
             }
-          }
-          if (hasCls(gateHtml, 'd-none')) {
-            return { passable: true, solutionId: 'gate-dnone', visual: { btnUnlocked: false, gateMode: 'hidden' }, statusLabel: 'd-none 消去' };
           }
           const transparent = hasCls(gateHtml, 'opacity-0') || hasCls(gateHtml, 'invisible');
           return {
@@ -1062,18 +1064,18 @@
                 initialCode: '<button class="btn btn-primary disabled" disabled>開門</button>',
                 template: [
                   '<button class="btn ',
-                  { id: 'style', options: ['btn-primary', 'btn-success', 'btn-secondary'], initial: 'btn-primary' },
+                  { id: 'style', options: ['btn-primary', 'btn-success', 'btn-outline-primary', 'btn-secondary'], initial: 'btn-primary' },
                   ' ',
                   { id: 'dcls', options: ['disabled', '（なし）'], initial: 'disabled' },
                   '" ',
-                  { id: 'dattr', options: ['disabled', '（なし）'], initial: 'disabled' },
+                  { id: 'dattr', options: ['disabled', '（なし）'], initial: 'disabled', hardOnly: true, normalValue: '（なし）' },
                   '>開門</button>'
                 ],
                 choices: [
                   { label: 'btn btn-primary（解除）', code: '<button class="btn btn-primary">開門</button>', correct: true },
                   { label: 'btn btn-success（解除）', code: '<button class="btn btn-success">開門</button>', correct: true },
-                  { label: 'class に disabled 残存', code: '<button class="btn btn-primary disabled">開門</button>', correct: false },
-                  { label: 'disabled 属性残存', code: '<button class="btn btn-primary" disabled>開門</button>', correct: false }
+                  { label: 'btn btn-outline-primary（解除）', code: '<button class="btn btn-outline-primary">開門</button>', correct: true },
+                  { label: 'class に disabled 残存', code: '<button class="btn btn-primary disabled">開門</button>', correct: false }
                 ]
               },
               { key: 'css', label: 'CSS', fileLabel: 'bootstrap.css', readOnly: true, readOnlyCode: '/* Bootstrap button components */' }
@@ -1097,14 +1099,14 @@
                 initialCode: '<div class="gate d-flex">鉄格子</div>',
                 template: [
                   '<div class="gate ',
-                  { id: 'g', options: ['d-flex', 'd-none', 'opacity-0'], initial: 'd-flex' },
+                  { id: 'g', options: ['d-flex', 'opacity-0', 'invisible'], initial: 'd-flex' },
                   '">鉄格子</div>'
                 ],
                 choices: [
-                  { label: 'class="gate d-none"', code: '<div class="gate d-none">鉄格子</div>', correct: true },
                   { label: 'class="gate opacity-0"', code: '<div class="gate opacity-0">鉄格子</div>', correct: false },
                   { label: 'class="gate d-flex"', code: '<div class="gate d-flex">鉄格子</div>', correct: false },
-                  { label: 'class="gate invisible"', code: '<div class="gate invisible">鉄格子</div>', correct: false }
+                  { label: 'class="gate invisible"', code: '<div class="gate invisible">鉄格子</div>', correct: false },
+                  { label: 'class="gate d-block"', code: '<div class="gate d-block">鉄格子</div>', correct: false }
                 ]
               },
               { key: 'css', label: 'CSS', fileLabel: 'gate.css', readOnly: true, readOnlyCode: '/* Bootstrap display utilities */' }
@@ -1348,7 +1350,7 @@
     },
 
     // ----------------------------------------------------------------
-    // BS-12: 通路パネルの順序入れ替え（order-first / order-last / d-none）
+    // BS-12: 通路パネルの順序入れ替え（order-first / order-last / order-1）
     // ----------------------------------------------------------------
     {
       id: 'bs-12-order-path',
@@ -1374,11 +1376,11 @@
           codeHint: 'class="panel-wall order-last"'
         },
         {
-          id: 'wall-dnone',
-          title: '壁パネルを d-none で消去',
-          achievement: '順番待ちを飛ばして削除',
-          desc: 'd-none は、要素を完全非表示にしてスペースからも取り除く Bootstrap クラス（display: none 相当）です。上の壁パネルを消すことで下の開通パネルがそのまま繰り上がり、道が開通します。',
-          codeHint: 'class="panel-wall d-none"'
+          id: 'order-num',
+          title: 'order-0 と order-2 の数値指定で入替',
+          achievement: '数字で順序を操る指揮者',
+          desc: 'order-0〜order-5 は、Flex アイテムの表示順位を数値（小さいほど先頭）で細かく並べる Bootstrap クラスです。通路を order-0、壁を order-2 にすることで数字順どおりに通路が上段へ来ます。',
+          codeHint: 'pass: order-0 / wall: order-2'
         }
       ],
       puzzle: {
@@ -1388,16 +1390,19 @@
         defaultSelectedObjId: 'passPanel',
         hints: [
           '今は上段（先頭）に赤い壁、下段（末尾）に開通パネルが並んでいる。',
-          'Bootstrap の order-first / order-last で表示順を入れ替えられるぞ。',
-          '通路を order-first ／ 壁を order-last ／ 壁を d-none の 3 通りで正面が開通する！'
+          'Bootstrap の order-first / order-last や数値の order-0〜order-5 で順序を変えられるぞ。',
+          '通路を order-first ／ 壁を order-last ／ 通路 order-0 かつ壁 order-2 の 3 通りで開通する！'
         ],
         evaluate: function (vals) {
           const passHtml = vals['passPanel:html'] || '';
           const wallHtml = vals['wallPanel:html'] || '';
-          if (hasCls(wallHtml, 'd-none')) {
-            return { passable: true, solutionId: 'wall-dnone', visual: { passOnTop: true, wallHidden: true }, statusLabel: '壁消去' };
+          if (hasCls(passHtml, 'order-0') && hasCls(wallHtml, 'order-2')) {
+            return { passable: true, solutionId: 'order-num', visual: { passOnTop: true, wallHidden: false }, statusLabel: 'order 0 < 2' };
           }
-          if (hasCls(passHtml, 'order-first') || hasCls(passHtml, 'order-0')) {
+          if (hasCls(passHtml, 'order-0')) {
+            return { passable: true, solutionId: 'order-num', visual: { passOnTop: true, wallHidden: false }, statusLabel: 'order-0 開通' };
+          }
+          if (hasCls(passHtml, 'order-first')) {
             return { passable: true, solutionId: 'pass-first', visual: { passOnTop: true, wallHidden: false }, statusLabel: 'order-first 開通' };
           }
           if (hasCls(wallHtml, 'order-last') || hasCls(wallHtml, 'order-5')) {
@@ -1433,14 +1438,14 @@
                 initialCode: '<div class="panel-pass order-3">通路</div>',
                 template: [
                   '<div class="panel-pass ',
-                  { id: 'ord', options: ['order-3', 'order-2', 'order-first', 'order-last'], initial: 'order-3' },
+                  { id: 'ord', options: ['order-3', 'order-0', 'order-first', 'order-last'], initial: 'order-3' },
                   '">通路</div>'
                 ],
                 choices: [
                   { label: 'class="panel-pass order-first"', code: '<div class="panel-pass order-first">通路</div>', correct: true },
+                  { label: 'class="panel-pass order-0"', code: '<div class="panel-pass order-0">通路</div>', correct: true },
                   { label: 'class="panel-pass order-3"', code: '<div class="panel-pass order-3">通路</div>', correct: false },
-                  { label: 'class="panel-pass order-last"', code: '<div class="panel-pass order-last">通路</div>', correct: false },
-                  { label: 'class="panel-pass order-2"', code: '<div class="panel-pass order-2">通路</div>', correct: false }
+                  { label: 'class="panel-pass order-last"', code: '<div class="panel-pass order-last">通路</div>', correct: false }
                 ]
               },
               { key: 'css', label: 'CSS', fileLabel: 'bootstrap.css', readOnly: true, readOnlyCode: '/* Bootstrap flex order utilities */' }
@@ -1464,12 +1469,12 @@
                 initialCode: '<div class="panel-wall order-1">壁</div>',
                 template: [
                   '<div class="panel-wall ',
-                  { id: 'ord', options: ['order-1', 'order-last', 'd-none', 'opacity-0'], initial: 'order-1' },
+                  { id: 'ord', options: ['order-1', 'order-2', 'order-last', 'opacity-0'], initial: 'order-1' },
                   '">壁</div>'
                 ],
                 choices: [
                   { label: 'class="panel-wall order-last"', code: '<div class="panel-wall order-last">壁</div>', correct: true },
-                  { label: 'class="panel-wall d-none"', code: '<div class="panel-wall d-none">壁</div>', correct: true },
+                  { label: 'class="panel-wall order-2"（通路order-0）', code: '<div class="panel-wall order-2">壁</div>', correct: true },
                   { label: 'class="panel-wall opacity-0"', code: '<div class="panel-wall opacity-0">壁</div>', correct: false },
                   { label: 'class="panel-wall order-1"', code: '<div class="panel-wall order-1">壁</div>', correct: false }
                 ]
