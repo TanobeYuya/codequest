@@ -1,7 +1,7 @@
 /**
- * CodeQuest（仮） v0.25
+ * CodeQuest（仮） v0.26
  * --------------------------------------------------------------------
- * - シナリオ：ダイアゴナルラン 10F → 1F 脱出（Undertale 風 SVG 紙芝居導入ムービー付き）
+ * - シナリオ：ダイアゴナルラン 10F → 1F 脱出（Undertale 風ドット絵紙芝居＋Web Audio SE）
  * - 構成：層別ランダム 9パズル（基礎10F〜8F → 応用7F〜5F → 実務4F〜2F）＋1F 講師陣最終実技
  * - 初回プレイ：10F がチュートリアル固定＋9F〜8F 基礎2問＋応用3問＋実務3問＋1F 講師陣実技
  * - 解法アチーブメント：各ステージ最大3解法を記録し、アチーブメント画面で見返せる
@@ -10,6 +10,7 @@
 (function (global) {
   const CodeQuest = global.CodeQuest;
   const Assets = CodeQuest.Assets;
+  const Sound = CodeQuest.Sound || null;
   const Score = CodeQuest.Score;
   const Inspector = CodeQuest.Inspector;
   const Achievements = CodeQuest.Achievements;
@@ -790,8 +791,30 @@
   }
 
   // ------------------------------------------------------------------
-  // 共通DOM / タイマー / 通知ヘルパー
+  // 共通DOM / タイマー / 通知ヘルパー / サウンド
   // ------------------------------------------------------------------
+  function playSe(name) {
+    if (Sound && typeof Sound.play === 'function') {
+      Sound.play(name);
+    }
+  }
+
+  function syncSoundButtons() {
+    const isMuted = !!(Sound && typeof Sound.isMuted === 'function' && Sound.isMuted());
+    const hudBtn = $('btn-sound-toggle');
+    if (hudBtn) {
+      hudBtn.textContent = isMuted ? '🔇' : '🔊';
+      hudBtn.classList.toggle('is-muted', isMuted);
+      hudBtn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
+      hudBtn.setAttribute('aria-label', isMuted ? 'サウンド切替（現在オフ）' : 'サウンド切替（現在オン）');
+    }
+    const titleBtn = $('btn-title-sound');
+    if (titleBtn) {
+      titleBtn.textContent = isMuted ? '🔇 効果音：OFF' : '🔊 効果音：ON';
+      titleBtn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
+    }
+  }
+
   function $(id) {
     return document.getElementById(id);
   }
@@ -1006,6 +1029,7 @@
     if (Date.now() < clearOverlayState.readyAtMs) return;
     const fn = clearOverlayState.onProceed;
     hideClearOverlays();
+    playSe('select');
     if (typeof fn === 'function') fn();
   }
 
@@ -1204,6 +1228,7 @@
     renderPuzzleInspector();
 
     if (isDead) {
+      playSe('gameOver');
       setFeedback($('stage-feedback'), 'HP が 0 になった…', 'fail');
       schedule(function () {
         finishGame(false);
@@ -1212,14 +1237,17 @@
     }
 
     if (penaltyTriggered) {
+      playSe('errorHit');
       setFeedback(
         $('stage-feedback'),
         'HP -1（残りHP ' + state.hp + '）反映しました（残り ' + puzzle.applyLeft + '）',
         'fail'
       );
     } else if (puzzle.applyLeft === 0) {
+      playSe('apply');
       setFeedback($('stage-feedback'), '反映しました（次は HP-1 / 回数+2）', 'info');
     } else {
+      playSe('apply');
       setFeedback($('stage-feedback'), '反映しました（残り ' + puzzle.applyLeft + '）', 'success');
     }
   }
@@ -1253,11 +1281,19 @@
     return el;
   }
 
+  const ALLOWED_STORY_SCENES = Object.freeze({
+    door: true,
+    building: true,
+    lecturers: true,
+    explosion: true,
+    stairs: true
+  });
+
   /**
-   * 紙芝居のセピア／アンバー調 SVG シーンを DOM API のみで安全に生成する。
+   * 紙芝居のセピア／アンバー調 SVG シーン（画像読込失敗時のフォールバックとして温存）。
    * （innerHTML ゼロ・外部画像ゼロ・CSP 完全準拠）
    */
-  function renderStoryScene(sceneName) {
+  function renderStorySceneSvg(sceneName) {
     const mount = $('story-scene-mount');
     if (!mount) return;
     mount.innerHTML = '';
@@ -1378,6 +1414,31 @@
     mount.appendChild(svg);
   }
 
+  /**
+   * 紙芝居イラストを描画する。
+   * 許可リストで検証した `assets/story/<scene>.jpg` を優先表示し、
+   * 読込に失敗した環境では既存 SVG（renderStorySceneSvg）へ自動フォールバックする。
+   */
+  function renderStoryScene(sceneName) {
+    const mount = $('story-scene-mount');
+    if (!mount) return;
+    const safeScene =
+      typeof sceneName === 'string' && Object.prototype.hasOwnProperty.call(ALLOWED_STORY_SCENES, sceneName)
+        ? sceneName
+        : 'door';
+    mount.innerHTML = '';
+    const img = document.createElement('img');
+    img.className = 'story-img';
+    img.alt = '';
+    img.decoding = 'async';
+    img.src = 'assets/story/' + safeScene + '.jpg';
+    img.onerror = function () {
+      if (img.parentNode !== mount) return;
+      renderStorySceneSvg(safeScene);
+    };
+    mount.appendChild(img);
+  }
+
   function stopStoryTyping() {
     if (storyState.typingTimerId !== null) {
       global.clearTimeout(storyState.typingTimerId);
@@ -1427,6 +1488,9 @@
       const slice = storyState.fullText.slice(0, storyState.shownLen);
       const lastCh = slice.charAt(slice.length - 1);
       if (txtEl) txtEl.textContent = slice;
+      if (lastCh && !/[\s\n]/.test(lastCh)) {
+        playSe('typeBlip');
+      }
       // Undertale らしく句読点・改行で少し間を置く
       const delay = /[、。！？」\n]/.test(lastCh) ? 105 : 34;
       storyState.typingTimerId = global.setTimeout(step, delay);
@@ -1484,6 +1548,7 @@
       if (page.effect === 'boom') {
         void flash.offsetWidth;
         flash.classList.add('is-flashing');
+        playSe('evBoom');
       }
     }
 
@@ -1831,6 +1896,7 @@
         // CSS の pointer-events はマウス操作しか遮らないため、キーボード操作でのすり抜けも防ぐ
         if (!puzzle.evalState || !puzzle.evalState.visual || !puzzle.evalState.visual.passThrough) return;
         puzzle.glassOpened = true;
+        playSe('unlock');
         syncPuzzleVisuals();
         setFeedback($('stage-feedback'), '開門ボタンが押されて扉が開いた！', 'success');
       });
@@ -2198,6 +2264,7 @@
     if (!obj) return;
 
     puzzle.selectedObjId = obj.id;
+    playSe('select');
     const sortedTabs = Inspector.getSortedTabs(obj);
     if (
       !keepTabIfExists ||
@@ -3007,6 +3074,7 @@
 
       if (hitObstacle && puzzle.lockedMessageCooldown <= 0) {
         puzzle.lockedMessageCooldown = 0.85;
+        playSe('errorHit');
         if (hitObstacle.msg) {
           setFeedback($('stage-feedback'), hitObstacle.msg, 'fail');
         } else if (hitObstacle.kind === 'gate-hidden') {
@@ -3028,6 +3096,7 @@
 
       if (hitSign && puzzle.lockedMessageCooldown <= 0) {
         puzzle.lockedMessageCooldown = 0.7;
+        playSe('select');
         const signText = (signDef && signDef.signMessage) || '看板';
         showSignPopup(puzzle.objEls.sign, signDef, signText, 'p');
         setFeedback($('stage-feedback'), '📋 看板：「' + signText + '」', 'info');
@@ -3037,10 +3106,12 @@
         if (isDoorKeyRockKey()) {
           puzzle.hasKey = true;
           puzzle.doorOpen = true;
+          playSe('unlock');
           syncPuzzleVisuals();
           setFeedback($('stage-feedback'), '鍵を手に入れて扉が開いた！', 'success');
         } else if (puzzle.lockedMessageCooldown <= 0) {
           puzzle.lockedMessageCooldown = 0.8;
+          playSe('errorHit');
           setFeedback(
             $('stage-feedback'),
             isPuzzleObjTransparent('rock')
@@ -3077,6 +3148,7 @@
 
             if (!validShape || !onBridgeX || !onBridgeY) {
               state.mistakeCount += 1;
+              playSe('fall');
               puzzle.px = fd.puzzle.startPos.x;
               puzzle.py = fd.puzzle.startPos.y;
               setFeedback(
@@ -3114,6 +3186,7 @@
               const cRect = { x: puzzle.cars[i], y: carDef.y, w: carDef.w, h: carDef.h };
               if (rectsOverlap(pRect, cRect)) {
                 state.mistakeCount += 1;
+                playSe('errorHit');
                 puzzle.px = fd.puzzle.startPos.x;
                 puzzle.py = fd.puzzle.startPos.y;
                 setFeedback($('stage-feedback'), '暴走車に弾き飛ばされてしまった！', 'fail');
@@ -3131,6 +3204,7 @@
         renderPuzzleInspector();
         const solId = detectCurrentPuzzleSolutionId();
         const rec = recordStageSolution(fd.id, solId);
+        playSe(rec && rec.isNew ? 'achNew' : 'stageClear');
         if (fd.isTutorial && Achievements) {
           Achievements.markTutorialCompleted();
         }
@@ -3208,6 +3282,7 @@
         state.courseKey === 'bootstrap' ? 'Tech0 講師陣（BS5 実技）' : 'Tech0 講師陣（最終実技）';
     }
     updateHud();
+    playSe('examWarn');
     showScreen('screen-boss');
     loadBossPhase();
   }
@@ -3285,6 +3360,7 @@
     if (!obj) return;
 
     bossState.selectedObjId = obj.id;
+    playSe('select');
     const sortedTabs = Inspector.getSortedTabs(obj);
     if (
       !keepTabIfExists ||
@@ -3766,18 +3842,23 @@
     if (phase.sceneKind === 'hammer' && result.method !== 'vanish' && result.method !== 'collapse') {
       const hammer = $('boss-hammer');
       if (hammer) hammer.classList.add(result.ok && result.method === 'swap' ? 'is-soft-hit' : 'is-striking');
+      playSe(result.ok && result.method === 'swap' ? 'softSwap' : 'bossAttack');
     } else if (phase.sceneKind === 'scythe' && result.method !== 'vanish' && result.method !== 'collapse') {
       const scythe = $('boss-scythe');
       if (scythe) scythe.classList.add(result.ok && result.method === 'swap' ? 'is-soft-hit' : 'is-sweeping');
+      playSe(result.ok && result.method === 'swap' ? 'softSwap' : 'bossAttack');
     } else if (phase.sceneKind === 'laser' && result.method !== 'vanish' && result.method !== 'overflow') {
       const beam = $('boss-laser-beam');
       if (beam) beam.classList.add('is-firing');
+      playSe('bossAttack');
     } else if (phase.sceneKind === 'curse' && result.ok) {
       const curse = $('boss-curse');
       const guardBtn = $('boss-guard-btn');
       if (curse && result.method !== 'curse-vanish') curse.classList.add('is-passed');
       if (guardBtn) guardBtn.classList.add('is-activated');
+      playSe('switchOn');
     } else if (phase.sceneKind === 'counter' && result.ok && result.method === 'beam') {
+      playSe('beamFire');
       const beam = $('boss-beam-shot');
       const turret = $('boss-turret');
       if (beam && turret && bossEl) {
@@ -3802,6 +3883,7 @@
         state.bossHp -= 1;
         updateBossHpText();
         const rec = recordStageSolution(phase.id, result.method);
+        playSe(rec && rec.isNew ? 'achNew' : 'stageClear');
         if (bossEl && result.method !== 'vanish' && result.method !== 'collapse') {
           bossEl.classList.add('anim-hit', 'anim-shake');
         }
@@ -3845,6 +3927,7 @@
       } else {
         state.hp -= 1;
         state.mistakeCount += 1;
+        playSe('errorHit');
         updateHud();
         const bossVp = $('boss-viewport');
         if (bossVp) bossVp.classList.add('anim-shake');
@@ -3875,6 +3958,7 @@
       const clearRes = Achievements.markCourseCleared(state.courseKey);
       newlyUnlockedBootstrap = !!(clearRes && clearRes.newlyUnlockedBootstrap);
     }
+    playSe(cleared ? 'escapeClear' : 'gameOver');
 
     const totalFloors = Math.max(1, state.course.length);
     const clearTimeSec = getElapsedSec();
@@ -4255,14 +4339,33 @@
   // イベント配線（すべて on() / safeCall() 経由で null 安全化）
   // ------------------------------------------------------------------
   function bindEvents() {
+    // 初回ユーザー操作時に Web Audio API をアンロックする
+    const unlockOnce = function () {
+      if (Sound && typeof Sound.unlock === 'function') Sound.unlock();
+    };
+    document.addEventListener('pointerdown', unlockOnce, { passive: true, once: true });
+    document.addEventListener('keydown', unlockOnce, { passive: true, once: true });
+
+    const handleSoundToggle = function () {
+      if (Sound && typeof Sound.toggleMuted === 'function') {
+        const nowMuted = Sound.toggleMuted();
+        syncSoundButtons();
+        if (!nowMuted) playSe('select');
+      }
+    };
+    on('btn-sound-toggle', 'click', handleSoundToggle);
+    on('btn-title-sound', 'click', handleSoundToggle);
+
     // コース選択
     on('btn-course-htmlcss', 'click', function () {
       state.courseKey = 'htmlcss';
+      playSe('select');
       refreshTitleUI();
     });
 
     on('btn-course-bootstrap', 'click', function () {
       if (Achievements && !Achievements.isBootstrapUnlocked()) {
+        playSe('errorHit');
         const noteEl = $('title-course-note');
         if (noteEl) {
           noteEl.textContent = '🔒 2周目（Bootstrap 5）は 1周目（HTML & CSS）をクリアすると解放されます！';
@@ -4276,6 +4379,7 @@
         return;
       }
       state.courseKey = 'bootstrap';
+      playSe('select');
       refreshTitleUI();
     });
 
@@ -4285,6 +4389,7 @@
         const diff = btn.dataset.diff;
         if (!diff) return;
         state.difficulty = diff;
+        playSe('select');
         document.querySelectorAll('.diff-btn').forEach(function (b) {
           b.classList.toggle('is-active', b === btn);
         });
@@ -4421,6 +4526,7 @@
         if (state.difficulty === 'easy') {
           puzzle.appliedValues = Object.assign({}, puzzle.values);
           puzzle.hasPendingChanges = false;
+          playSe('transform');
           syncPuzzleVisuals();
         } else {
           puzzle.hasPendingChanges = hasPuzzlePendingDiff();
@@ -4435,6 +4541,7 @@
         }
       },
       onPasted: function (val) {
+        playSe('transform');
         setFeedback(
           $('stage-feedback'),
           state.difficulty === 'easy'
@@ -4551,6 +4658,7 @@
     });
 
     bindMovementInputs();
+    syncSoundButtons();
     refreshTitleUI();
   }
 

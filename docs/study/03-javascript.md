@@ -11,13 +11,14 @@ JavaScript は、ブラウザ上で **ユーザー操作に反応し、ゲーム
 | :--- | :--- |
 | `js/boot.js` | CSP 準拠で CSS/JS を `?t=Date.now()` 付きで順番に読み込む起動係 |
 | `js/assets.js` | オブジェクトの見た目定義（今は仮 `■`。将来 `imgUrl` に画像を入れるだけで差替可） |
+| `js/sound.js` | Web Audio API チップチューン SE エンジン（全 17 種・ミュート設定を `localStorage` 保存・無音フォールバック付き） |
 | `js/score.js` | 100 点満点スコア計算・S/A/B/C 判定・`localStorage` 読み書き（サイズ/件数上限付き） |
 | `js/achievements.js` | 各ステージ最大 3 解法のアチーブメント記録・初回チュートリアル管理・2 周目解放 |
 | `js/inspector.js` | パズル画面とボス戦画面で**使い回す**右側コードエディタUIコンポーネント |
 | `data/puzzles.js` | 初回チュートリアル＋1 周目 HTML & CSS パズルプール（18 問・各 3 解法） |
 | `data/puzzles-bootstrap.js` | 2 周目 Bootstrap 5 パズルプール（12 問・各 3 解法・CDN 不要） |
 | `data/boss.js` | 1F 講師陣最終実技プール（1 周目 HTML/CSS 5 種＋2 周目 Bootstrap 4 種・各 3 解法） |
-| `data/story.js` | ダイアゴナルラン 10F→1F 脱出シナリオ・SVG 紙芝居シーン・エンディングセリフ（v0.24） |
+| `data/story.js` | ダイアゴナルラン 10F→1F 脱出シナリオ・紙芝居シーン（`assets/story/*.jpg`＋SVG フォールバック）・エンディングセリフ |
 | `js/main.js` | ゲーム進行・層別ランダム抽選・入力・移動ループ・当たり判定・演出・セキュリティ処理 |
 
 ---
@@ -88,6 +89,13 @@ const len = Math.max(80, Math.round(Math.hypot(dx, dy)));
 const angleDeg = (Math.atan2(dx, -dy) * 180) / Math.PI;
 ```
 `Math.hypot` で斜辺の長さ、`Math.atan2` で方向を算出するため、スマホで画面幅が変わっても砲台の口からボスのど真ん中にビームが当たります。
+
+### 9. Web Audio API によるゼロ依存 SE 合成（`js/sound.js`）
+外部音声ファイルを使わず、ブラウザ標準の `OscillatorNode` / `GainNode` / ホワイトノイズバッファで全 17 種のチップチューン効果音を合成しています。
+- 初回ユーザー操作まで `AudioContext` を作らない（自動再生制限への対応）
+- `osc.onended` で `disconnect()` を呼び、メモリリークを防ぐ
+- 連続鳴り防止として `typeBlip` に 35ms のクールダウン（スロットリング）を実装
+- ミュート設定の `localStorage` 読み戻しはサイズ上限（256 文字）と `parsed.muted === true` で厳格検証
 
 ---
 

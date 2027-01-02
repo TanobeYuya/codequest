@@ -1,5 +1,5 @@
 /**
- * CodeQuest（仮）ブートローダー（v0.25）
+ * CodeQuest（仮）ブートローダー（v0.26）
  * --------------------------------------------------------------------
  * 【何のために外部ファイル化しているか】
  *   index.html に直接 <script>...</script>（インラインスクリプト）を書くと、
@@ -31,6 +31,7 @@
   // 依存関係を壊さないよう、土台 → データ → アチーブメント → 共通UI → メインロジック の順に直列読込する
   var scripts = [
     'js/assets.js',
+    'js/sound.js',
     'js/score.js',
     'data/puzzles.js',
     'data/puzzles-bootstrap.js',
