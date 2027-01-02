@@ -69,7 +69,7 @@
       color: '#7c3aed',
       bg: '#ede9fe',
       border: '#6d28d9',
-      imgUrl: null,
+      imgUrl: 'assets/objects/door.png',
       alt: '扉'
     },
     doorOpen: {
@@ -87,7 +87,7 @@
       color: '#dc2626',
       bg: '#fee2e2',
       border: '#b91c1c',
-      imgUrl: null,
+      imgUrl: 'assets/objects/car.png',
       alt: '車'
     },
     sign: {
@@ -123,7 +123,7 @@
       color: '#991b1b',
       bg: '#fecaca',
       border: '#7f1d1d',
-      imgUrl: null,
+      imgUrl: 'assets/objects/boss.png',
       alt: 'ボス'
     },
     monsterTag: {
@@ -159,7 +159,7 @@
       color: '#374151',
       bg: '#e5e7eb',
       border: '#111827',
-      imgUrl: null,
+      imgUrl: 'assets/objects/hammer.png',
       alt: 'ハンマー'
     },
     scythe: {
@@ -168,7 +168,7 @@
       color: '#701a75',
       bg: '#f5d0fe',
       border: '#4a044e',
-      imgUrl: null,
+      imgUrl: 'assets/objects/scythe.png',
       alt: '大鎌'
     },
     shield: {
@@ -177,7 +177,7 @@
       color: '#0f766e',
       bg: '#99f6e4',
       border: '#115e59',
-      imgUrl: null,
+      imgUrl: 'assets/objects/shield.png',
       alt: '盾ブロック'
     },
     turret: {
@@ -249,7 +249,7 @@
       color: '#991b1b',
       bg: '#fef2f2',
       border: '#ef4444',
-      imgUrl: null,
+      imgUrl: 'assets/objects/brokenImg.png',
       alt: '壊れた画像'
     },
     switchBtn: {
@@ -339,7 +339,7 @@
       color: '#5b21b6',
       bg: '#ddd6fe',
       border: '#4c1d95',
-      imgUrl: null,
+      imgUrl: 'assets/objects/bsBoss.png',
       alt: 'BOOTSTRAP TITAN'
     },
     terminal: {

@@ -1,4 +1,4 @@
-# CodeQuest（仮） アセット棚卸し & 制作用プロンプト集（v0.27 進捗反映）
+# CodeQuest（仮） アセット棚卸し & 制作用プロンプト集（v0.28 進捗反映）
 
 > **目的**：現在 `■`（仮オブジェクト）や SVG プレースホルダー・無音になっている **アイコン・オブジェクト・背景・紙芝居イラスト・BGM・SE** を、後から一気に差し替えられるように整理したドキュメント兼プロンプト集です。
 >
@@ -97,7 +97,7 @@ assets/
 | `doorOpen` | 開いた扉 | `same metal office security door wide open revealing warm golden light inside` |
 | `car` | 暴走車 | `side-view compact red city car rushing to the left, cartoon motion lines, glossy headlights` |
 | `sign` | 看板（札） | `wooden standing signpost board with a tiny pinned white memo sheet` |
-| `signal` | 信号機 | `compact upright traffic light housing frame`（※ ランプ点灯は CSS で制御するため枠だけでも OK） |
+| `brokenImg` | 壊れた画像 | `cracked broken photo frame icon with a tiny red X corner badge`（✅ v0.28 実装済み） |
 | `boss` | 1F 講師陣（HTML/CSS） | `comical intimidating tech instructor boss avatar wearing shiny glowing glasses and holding a giant HTML bracket staff, subtle aura` |
 | `bsBoss` | 1F 講師陣（BS5） | `upgraded purple-armored tech instructor boss avatar wearing glowing glasses and futuristic grid shield cape, purple energy aura` |
 | `hammer` | 巨大ハンマー | `oversized heavy cartoon steel mallet hammer pointing straight down, dramatic metallic shine` |
@@ -115,7 +115,7 @@ assets/
 | `paper` | ぺらぺらの紙 | `thin curled single sheet of white paper fluttering gently` |
 | `slime` | よわよわスライム | `tiny harmless squishy sky-blue baby slime monster with cute sleepy eyes` |
 | `chick` | ひよこ | `adorable tiny round yellow baby chick facing forward` |
-| `brokenImg` | 壊れた画像 | `cracked broken photo frame icon with a tiny red X corner badge` |
+| `signal` | 信号機 | `compact upright traffic light housing frame`（※ 現行は 3 色ランプを CSS 描画で制御するため未配置・枠のみ維持） |
 | `boulder` | 四角い大岩 | `heavy rough square-shaped stone block boulder with angry cracks` |
 | `ladder` | ハシゴ | `horizontal wooden step ladder laid flat, warm oak color, crisp dark rungs` |
 | `switchBtn` | スイッチ | `chunky floor push button switch, gray metal rim with bright blue glowing button cap` |
@@ -134,12 +134,12 @@ assets/
 
 | ファイル名 | 対象ステージ | 英語プロンプト（末尾に共通スタイルを付与） |
 | :--- | :--- | :--- |
-| `bg-hallway.webp` | 10F〜2F 共通（本館廊下・部屋） | `soft muted interior corridor of a Japanese modern office building floor, light cream tiled floor, pale blue-gray walls, faint elevator door silhouettes, calm low-contrast top-down 2D game background, no characters, no text` |
-| `bg-valley.webp` | 谷と橋（`hc-02`, `hc-14`, `hc-17`, `bs-03`, `bs-10`） | `clean 2D side-view chasm puzzle background, grassy cliff edges on left and right sides with a deep dark misty canyon gap in the center, bright gentle daytime sky, low contrast background for gameplay clarity, no bridge, no characters, no text` |
-| `bg-road.webp` | 道路・信号（`hc-04`, `bs-04`） | `top-down 2D city crosswalk road background, dark asphalt road band across the center with crisp white horizontal zebra stripes, pale sidewalk curbs top and bottom, no cars, no characters, no text` |
-| `bg-cliff-ladder.webp` | 倒れたハシゴ（`hc-11` 専用） | `clean 2D side-view platformer background, clear bright blue daytime sky, flat brown dirt ground strip along bottom 18 percent with green grass edge, tall gray stone cliff ledge rising on the right 44 percent topped with lush green grass, no ladder, no characters, no text` |
-| `bg-lobby-exam.webp` | 1F 出口ロビー（講師陣実技） | `dramatic modern building 1F entrance lobby at night, wide glass exit doors glowing softly in the distance, tiled floor spotlighted like an indie RPG battle arena, moody dark navy and warm amber accents, no characters, no text` |
-| `bg-annex-bs.webp` | 2 周目別館（Bootstrap 5 編） | `clean modern coworking office floor interior with subtle violet and indigo accent lighting, faint blueprint grid floor texture, calm low-contrast 2D puzzle game background, no characters, no text` |
+| `bg-hallway.jpg` | 10F〜2F 共通（本館廊下・部屋） | `soft muted interior corridor of a Japanese modern office building floor, light cream tiled floor, pale blue-gray walls, faint elevator door silhouettes, calm low-contrast top-down 2D game background, no characters, no text` |
+| `bg-valley.jpg` | 谷と橋（`hc-02`, `hc-14`, `hc-17`, `bs-03`, `bs-10`） | `clean 2D side-view chasm puzzle background, grassy cliff edges on left and right sides with a deep dark misty canyon gap in the center, bright gentle daytime sky, low contrast background for gameplay clarity, no bridge, no characters, no text` |
+| `bg-road.jpg` | 道路・信号（`hc-04`, `bs-04`） | `top-down 2D city crosswalk road background, dark asphalt road band across the center with crisp white horizontal zebra stripes, pale sidewalk curbs top and bottom, no cars, no characters, no text` |
+| `bg-cliff-ladder.jpg` | 倒れたハシゴ（`hc-11` 専用・任意追加） | `clean 2D side-view platformer background, clear bright blue daytime sky, flat brown dirt ground strip along bottom 18 percent with green grass edge, tall gray stone cliff ledge rising on the right 44 percent topped with lush green grass, no ladder, no characters, no text` |
+| `bg-lobby-exam.jpg` | 1F 出口ロビー（講師陣実技） | `dramatic modern building 1F entrance lobby at night, wide glass exit doors glowing softly in the distance, tiled floor spotlighted like an indie RPG battle arena, moody dark navy and warm amber accents, no characters, no text` |
+| `bg-annex-bs.jpg` | 2 周目別館（Bootstrap 5 編・任意追加） | `clean modern coworking office floor interior with subtle violet and indigo accent lighting, faint blueprint grid floor texture, calm low-contrast 2D puzzle game background, no characters, no text` |
 
 ---
 
@@ -205,9 +205,10 @@ assets/
 1. **Phase 1（完了 ✅：v0.26）**
    - **Web Audio API で SE 17 種を内蔵実装**（`js/sound.js`・ミュートボタン付き）
    - **紙芝居イラスト 5 枚** を生成し `assets/story/` へ配置（SVG 自動フォールバック温存）
-2. **Phase 2（進行中 🔄：v0.27 で前半 8 種完了）**
-   - **実装済み（8 種・`assets/objects/*.png`）**：`player`, `goal`, `rock`, `key`, `wall`, `doorOpen`, `sign`, `turret`（`128×128` 透過 PNG＋`■` 自動フォールバック）
-   - **残り Phase 2 後半（v0.28 予定）**：オブジェクト 8 種（`car`, `boss`, `hammer`, `shield`, `brokenImg`, `door`, `bsBoss`, `scythe`）＋背景 6 種（`bg-hallway`, `bg-valley`, `bg-road`, `bg-cliff-ladder`, `bg-lobby-exam`, `bg-annex-bs`）
+2. **Phase 2（主要完了 ✅：v0.28）**
+   - **必須ドット絵オブジェクト 全 16 種（`assets/objects/*.png`）**：`player`, `goal`, `rock`, `key`, `wall`, `door`, `doorOpen`, `car`, `sign`, `boss`, `bsBoss`, `hammer`, `scythe`, `shield`, `turret`, `brokenImg` すべて配置＆`js/assets.js` 反映済み（`■` 自動フォールバック温存）
+   - **主要ステージ背景 4 種（`assets/bg/*.jpg`）**：`bg-hallway`, `bg-valley`, `bg-road`, `bg-lobby-exam` 配置済み（別館は紫オーバーレイ、`hc-11` ハシゴは既存明瞭 CSS を維持）
+   - **任意追加（残 2 背景）**：専用画像 `bg-cliff-ladder` / `bg-annex-bs` は必要に応じて後から差し替え可能
 3. **Phase 3（仕上げ・公開強化）**
    - **Suno で BGM 5 曲＋ジングル 2 種** を生成・ループ調整して組み込み
    - 準必須オブジェクト 12 種（差し替えネタ用）と `favicon.svg` / `ogp.png` を追加

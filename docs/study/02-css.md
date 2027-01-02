@@ -65,16 +65,17 @@ CSS（Cascading Style Sheets）は、HTML の要素に対して **色・大き�
 ---
 
 ## よくある落とし穴
-1. **存在しないプロパティ**：`font-color: red;` のような書き方はエラーにならず **無言で無視** されます（文字色は `color`、背景色は `background-color`）。
-2. **`opacity: 0` と `display: none` の違い**：
+1. **CSS 相対パスの基準**：`css/style.css` から `assets/bg/` を参照するときは、`index.html` 基準ではなく **CSS ファイルの位置基準** で `url('../assets/bg/bg-hallway.jpg')` と書く必要があります（v0.28 の背景統合で活用）。
+2. **存在しないプロパティ**：`font-color: red;` のような書き方はエラーにならず **無言で無視** されます（文字色は `color`、背景色は `background-color`）。
+3. **`opacity: 0` と `display: none` の違い**：
    - `opacity: 0`：透明になるだけで、場所も当たり判定も残る。
    - `display: none`：レイアウトからも存在が完全に消える。
-3. **単位忘れ**：`font-size: 220;` のように `0` 以外の数値に `px` を忘れると無視されます。
-4. **CSS の「後勝ち」と詳細度（Specificity）**：同じセレクタなら**後に書いた宣言**が優先されます。セレクタの種類が異なる場合は `id (10000)` > `class (100)` > `tag (1)` の重みで勝敗が決まります（13F のテーマ）。
-5. **`overflow` / `white-space` / `transform` / `pointer-events` / `box-sizing`（v0.21 拡張）**：
+4. **単位忘れ**：`font-size: 220;` のように `0` 以外の数値に `px` を忘れると無視されます。
+5. **CSS の「後勝ち」と詳細度（Specificity）**：同じセレクタなら**後に書いた宣言**が優先されます。セレクタの種類が異なる場合は `id (10000)` > `class (100)` > `tag (1)` の重みで勝敗が決まります（13F のテーマ）。
+6. **`overflow` / `white-space` / `transform` / `pointer-events` / `box-sizing`（v0.21 拡張）**：
    - `overflow: hidden`：親要素からはみ出た子要素（洪水やレーザー）を切り抜いて封じ込める（9F・16F Phase 3）。
    - `white-space: nowrap`：テキストの自動折り返しを防ぎ、1 行で横へ伸ばす（10F）。
    - `transform: rotate(90deg)`：要素を傾けたり立てたりする（11F）。
    - `pointer-events: none`：見た目があってもクリック判定だけをすり抜けさせる（12F・16F Phase 4）。
    - `box-sizing: border-box`：`padding` と `border` を `width` の内側に収め、`50% × 2` が 2 段に崩れるのを防ぐ（14F）。
-6. **セミコロン抜けの連鎖破壊**：CSS は `;` で宣言を区切るため、行末の `;` を忘れると次の行の宣言までまとめて無視されます（15F のテーマ）。
+7. **セミコロン抜けの連鎖破壊**：CSS は `;` で宣言を区切るため、行末の `;` を忘れると次の行の宣言までまとめて無視されます（15F のテーマ）。

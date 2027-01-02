@@ -10,7 +10,7 @@ JavaScript は、ブラウザ上で **ユーザー操作に反応し、ゲーム
 | ファイル | 役割 |
 | :--- | :--- |
 | `js/boot.js` | CSP 準拠で CSS/JS を `?t=Date.now()` 付きで順番に読み込む起動係 |
-| `js/assets.js` | オブジェクトの見た目定義（Phase 2 前半 8 種は `assets/objects/*.png` 透過ドット絵、未配置キーや読込失敗時は仮 `■` に自動フォールバック） |
+| `js/assets.js` | オブジェクトの見た目定義（必須全 16 種は `assets/objects/*.png` 透過ドット絵、未配置キーや読込失敗時は仮 `■` に自動フォールバック） |
 | `js/sound.js` | Web Audio API チップチューン SE エンジン（全 17 種・ミュート設定を `localStorage` 保存・無音フォールバック付き） |
 | `js/score.js` | 100 点満点スコア計算・S/A/B/C 判定・`localStorage` 読み書き（サイズ/件数上限付き） |
 | `js/achievements.js` | 各ステージ最大 3 通りの実績記録（ユニーク実績名 `achievement`・徹底解説 `desc`）・初回チュートリアル管理・2 周目解放 |

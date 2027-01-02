@@ -1,5 +1,5 @@
 /**
- * CodeQuest（仮） v0.27
+ * CodeQuest（仮） v0.28
  * --------------------------------------------------------------------
  * - シナリオ：ダイアゴナルラン 10F → 1F 脱出（Undertale 風ドット絵紙芝居＋Web Audio SE）
  * - 構成：層別ランダム 9パズル（基礎10F〜8F → 応用7F〜5F → 実務4F〜2F）＋1F 講師陣最終実技
@@ -1833,6 +1833,15 @@
 
     const mech = floorData.mechanic;
     const sceneType = floorData.sceneType || '';
+
+    // 背景テーマクラス付与（当たり判定要素はそのまま残し、視覚背景だけ切り替える）
+    if (mech === 'bridge-valley' || sceneType === 'bs-bridge' || sceneType === 'border-box-floor') {
+      inner.classList.add('bg-theme-valley');
+    } else if (mech === 'traffic-signal') {
+      inner.classList.add('bg-theme-road');
+    } else if (sceneType !== 'ladder') {
+      inner.classList.add(floorData.course === 'bootstrap' ? 'bg-theme-annex' : 'bg-theme-hallway');
+    }
 
     // 背景演出
     if (mech === 'bridge-valley' || sceneType === 'bs-bridge') {
