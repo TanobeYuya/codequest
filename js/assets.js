@@ -1,9 +1,8 @@
 /**
- * オブジェクト見た目定義（差し替え用レイヤー）
+ * オブジェクト見た目定義（差し替え用レイヤー・v0.30）
  * --------------------------------------------------------------------
- * 今はすべて「■」ベースの仮オブジェクトで描画している。
- * 後から画像（PNG/SVG）へ差し替えたい場合は、該当エントリの imgUrl に
- * 画像パス（例: "images/player.png"）を入れるだけで全ステージに反映される。
+ * 必須全 16 種＋自機 4 方向×2 歩行スプライト 6 枚を `assets/objects/*.png`
+ * で管理し、読込失敗時は「■」ベースの仮表示へ自動フォールバックする。
  */
 (function (global) {
   const CodeQuest = (global.CodeQuest = global.CodeQuest || {});
@@ -16,6 +15,60 @@
       bg: '#dbeafe',
       border: '#1d4ed8',
       imgUrl: 'assets/objects/player.png',
+      alt: '自機'
+    },
+    playerDown1: {
+      symbol: '■',
+      label: '自',
+      color: '#2563eb',
+      bg: '#dbeafe',
+      border: '#1d4ed8',
+      imgUrl: 'assets/objects/player-down-1.png',
+      alt: '自機'
+    },
+    playerDown2: {
+      symbol: '■',
+      label: '自',
+      color: '#2563eb',
+      bg: '#dbeafe',
+      border: '#1d4ed8',
+      imgUrl: 'assets/objects/player-down-2.png',
+      alt: '自機'
+    },
+    playerUp1: {
+      symbol: '■',
+      label: '自',
+      color: '#2563eb',
+      bg: '#dbeafe',
+      border: '#1d4ed8',
+      imgUrl: 'assets/objects/player-up-1.png',
+      alt: '自機'
+    },
+    playerUp2: {
+      symbol: '■',
+      label: '自',
+      color: '#2563eb',
+      bg: '#dbeafe',
+      border: '#1d4ed8',
+      imgUrl: 'assets/objects/player-up-2.png',
+      alt: '自機'
+    },
+    playerRight1: {
+      symbol: '■',
+      label: '自',
+      color: '#2563eb',
+      bg: '#dbeafe',
+      border: '#1d4ed8',
+      imgUrl: 'assets/objects/player-right-1.png',
+      alt: '自機'
+    },
+    playerRight2: {
+      symbol: '■',
+      label: '自',
+      color: '#2563eb',
+      bg: '#dbeafe',
+      border: '#1d4ed8',
+      imgUrl: 'assets/objects/player-right-2.png',
       alt: '自機'
     },
     goal: {
@@ -380,6 +433,15 @@
     }
   };
 
+  const PLAYER_POSE_MAP = Object.freeze({
+    down: Object.freeze(['playerDown1', 'playerDown2']),
+    up: Object.freeze(['playerUp1', 'playerUp2']),
+    right: Object.freeze(['playerRight1', 'playerRight2'])
+  });
+  let playerSpritesPreloaded = false;
+  const preloadedPlayerImages = [];
+  const failedPlayerUrls = Object.create(null);
+
   /**
    * 許可されたローカル相対パスのみ img.src へ設定する（Defense-in-Depth）
    */
@@ -474,9 +536,92 @@
     renderAssetContent(el, key, def);
   }
 
-  CodeQuest.Assets = {
+  /**
+   * 自機 3 方向×2 フレーム歩行スプライトを 1 回だけ事前読込する
+   */
+  function preloadPlayerSprites() {
+    if (playerSpritesPreloaded || typeof global.Image !== 'function') return;
+    playerSpritesPreloaded = true;
+    ['down', 'up', 'right'].forEach(function (dir) {
+      PLAYER_POSE_MAP[dir].forEach(function (poseKey) {
+        const def = Object.prototype.hasOwnProperty.call(DEFINITIONS, poseKey) ? DEFINITIONS[poseKey] : null;
+        if (!def || typeof def.imgUrl !== 'string' || !SAFE_IMG_URL_RE.test(def.imgUrl)) return;
+        const pre = new global.Image();
+        pre.decoding = 'async';
+        pre.onerror = function () {
+          pre.onerror = null;
+          failedPlayerUrls[def.imgUrl] = true;
+        };
+        pre.src = def.imgUrl;
+        preloadedPlayerImages.push(pre);
+      });
+    });
+  }
+
+  /**
+   * 自機コンテナ内の既存 <img> の src・反転クラスのみを切り替える（点滅ゼロ・安全フォールバック付き）
+   */
+  function setPlayerPose(containerEl, dir, frameIdx) {
+    if (!containerEl) return;
+    const objEl = containerEl.querySelector ? containerEl.querySelector('.game-obj') : null;
+    if (!objEl) return;
+    const baseDir =
+      dir === 'left'
+        ? 'right'
+        : Object.prototype.hasOwnProperty.call(PLAYER_POSE_MAP, dir)
+          ? dir
+          : 'down';
+    const safeFrame = frameIdx === 1 ? 1 : 0;
+    const requestedKey = PLAYER_POSE_MAP[baseDir][safeFrame];
+    const requestedDef = Object.prototype.hasOwnProperty.call(DEFINITIONS, requestedKey)
+      ? DEFINITIONS[requestedKey]
+      : null;
+    const playerDef = Object.prototype.hasOwnProperty.call(DEFINITIONS, 'player') ? DEFINITIONS.player : null;
+    let poseKey = requestedKey;
+    let def = requestedDef;
+    if (
+      (!def || typeof def.imgUrl !== 'string' || !SAFE_IMG_URL_RE.test(def.imgUrl) || failedPlayerUrls[def.imgUrl]) &&
+      playerDef &&
+      typeof playerDef.imgUrl === 'string' &&
+      !failedPlayerUrls[playerDef.imgUrl]
+    ) {
+      poseKey = 'player';
+      def = playerDef;
+    }
+    const safeUrl = def && typeof def.imgUrl === 'string' && SAFE_IMG_URL_RE.test(def.imgUrl) ? def.imgUrl : '';
+    const img = objEl.querySelector('.game-obj-img');
+    if (!img || !safeUrl) return;
+    img.classList.toggle('is-facing-left', dir === 'left');
+    if (img.getAttribute('src') === safeUrl) return;
+    img.onerror = function () {
+      img.onerror = null;
+      failedPlayerUrls[safeUrl] = true;
+      if (objEl.dataset.asset !== poseKey || img.parentNode !== objEl) return;
+      if (
+        poseKey !== 'player' &&
+        playerDef &&
+        typeof playerDef.imgUrl === 'string' &&
+        SAFE_IMG_URL_RE.test(playerDef.imgUrl) &&
+        !failedPlayerUrls[playerDef.imgUrl]
+      ) {
+        objEl.dataset.asset = 'player';
+        img.src = playerDef.imgUrl;
+        return;
+      }
+      if (playerDef) {
+        objEl.dataset.asset = 'player';
+        renderFallbackPlaceholder(objEl, playerDef);
+      }
+    };
+    objEl.dataset.asset = poseKey;
+    img.src = safeUrl;
+  }
+
+  CodeQuest.Assets = Object.freeze({
     DEFINITIONS: DEFINITIONS,
     createElement: createElement,
-    updateElement: updateElement
-  };
+    updateElement: updateElement,
+    preloadPlayerSprites: preloadPlayerSprites,
+    setPlayerPose: setPlayerPose
+  });
 })(window);

@@ -327,13 +327,17 @@
         if (typeof part === 'string') {
           dropdownBoxEl.appendChild(document.createTextNode(part));
         } else if (part && part.closeOf) {
-          const openVal =
-            store.slotValues &&
-            store.slotValues[key] &&
-            store.slotValues[key][part.closeOf] !== undefined
+          const refPart = tab.template.find(function (p) {
+            return p && typeof p === 'object' && p.id === part.closeOf;
+          });
+          const openVal = refPart
+            ? getSlotDisplayValue(refPart, store.slotValues && store.slotValues[key], diff)
+            : store.slotValues &&
+                store.slotValues[key] &&
+                store.slotValues[key][part.closeOf] !== undefined
               ? store.slotValues[key][part.closeOf]
               : 'div';
-          const textNode = document.createTextNode('</' + openVal + '>');
+          const textNode = document.createTextNode('</' + (openVal || 'div') + '>');
           if (!closeNodes[part.closeOf]) closeNodes[part.closeOf] = [];
           closeNodes[part.closeOf].push(textNode);
           dropdownBoxEl.appendChild(textNode);

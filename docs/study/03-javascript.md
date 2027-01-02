@@ -10,7 +10,7 @@ JavaScript は、ブラウザ上で **ユーザー操作に反応し、ゲーム
 | ファイル | 役割 |
 | :--- | :--- |
 | `js/boot.js` | CSP 準拠で CSS/JS を `?t=Date.now()` 付きで順番に読み込む起動係 |
-| `js/assets.js` | オブジェクトの見た目定義（必須全 16 種は `assets/objects/*.png` 透過ドット絵、未配置キーや読込失敗時は仮 `■` に自動フォールバック） |
+| `js/assets.js` | オブジェクトの見た目定義（必須 16 種＋自機 4 方向×2 歩行スプライト 6 枚を `assets/objects/*.png` で管理、プリロード＆点滅ゼロ切替・仮 `■` 自動フォールバック） |
 | `js/sound.js` | Web Audio API チップチューン SE エンジン（全 17 種・ミュート設定を `localStorage` 保存・無音フォールバック付き） |
 | `js/score.js` | 100 点満点スコア計算・S/A/B/C 判定・`localStorage` 読み書き（サイズ/件数上限付き） |
 | `js/achievements.js` | 各ステージ最大 3 通りの実績記録（ユニーク実績名 `achievement`・徹底解説 `desc`）・初回チュートリアル管理・2 周目解放 |
@@ -79,7 +79,7 @@ Normal / Hard モードでは「できた！（3）」ボタンを押すまで�
 
 Easy モードは即時コピー、Normal / Hard は「できた！」ボタン押下時のみコピーする設計です。また v0.29 で自由手打ち `<textarea>` を廃止し、`js/inspector.js` の `buildCodeFromTemplate(tab, slotMap, difficulty)` で Normal（`part.hardOnly` は固定トークン `<span class="code-fixed-token">` 表示・最大 2 か所）と Hard（全スロット解放＋`part.hardOptions` マージ・2〜3 か所）を切り替えています。
 
-### 8. 三角関数によるビーム狙撃（5F ボス戦）
+### 8. 三角関数によるビーム狙撃（1F 出口ロビー・講師陣最終実技）
 砲台中心とボス中心の差分 `(dx, dy)` から距離と角度を計算しています。
 
 ```javascript
@@ -96,6 +96,12 @@ const angleDeg = (Math.atan2(dx, -dy) * 180) / Math.PI;
 - `osc.onended` で `disconnect()` を呼び、メモリリークを防ぐ
 - 連続鳴り防止として `typeBlip` に 35ms のクールダウン（スロットリング）を実装
 - ミュート設定の `localStorage` 読み戻しはサイズ上限（256 文字）と `parsed.muted === true` で厳格検証
+
+### 10. 自機 4 方向×2 フレーム歩行スプライト切替（`js/assets.js`）
+`puzzleTick()` から `(vx, vy)` に応じた向き（`down` / `up` / `right` / `left`）と 0.18 秒間隔のフレーム（`0` ↔ `1`）を求め、`poseKey` が変化した瞬間だけ `Assets.setPlayerPose()` を呼び出します。
+- DOM を作り直さず既存 `<img class="game-obj-img">` の `src` のみ切り替えるため点滅しない
+- 左向き（`left`）は `right` 画像に `.is-facing-left`（`transform: scaleX(-1)`）を付けて画像枚数を節約
+- 初回ステージ起動時に `preloadPlayerSprites()` で 6 枚を 1 回だけ事前読込（`SAFE_IMG_URL_RE` 検証済み）
 
 ---
 

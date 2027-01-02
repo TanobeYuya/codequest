@@ -1,5 +1,5 @@
 /**
- * CodeQuest（仮） v0.29
+ * CodeQuest（仮） v0.30
  * --------------------------------------------------------------------
  * - シナリオ：ダイアゴナルラン 10F → 1F 脱出（Undertale 風ドット絵紙芝居＋Web Audio SE）
  * - 構成：層別ランダム 9パズル（基礎10F〜8F → 応用7F〜5F → 実務4F〜2F）＋1F 講師陣最終実技
@@ -658,7 +658,11 @@
     lastFrameMs: 0,
     objEls: {},
     playerEl: null,
-    goalEl: null
+    goalEl: null,
+    facing: 'down',
+    walkAnimTime: 0,
+    walkFrame: 0,
+    lastPoseKey: ''
   };
 
   const bossState = {
@@ -1749,6 +1753,13 @@
     puzzle.cars = [0, 100, 200, 300];
     puzzle.carEls = [];
     puzzle.lockedMessageCooldown = 0;
+    puzzle.facing = 'down';
+    puzzle.walkAnimTime = 0;
+    puzzle.walkFrame = 0;
+    puzzle.lastPoseKey = '';
+    if (Assets && typeof Assets.preloadPlayerSprites === 'function') {
+      Assets.preloadPlayerSprites();
+    }
     puzzle.selectedTabKey = 'html';
     puzzle.values = {};
     puzzle.appliedValues = {};
@@ -2123,9 +2134,10 @@
 
     const playerWrap = document.createElement('div');
     playerWrap.className = 'puzzle-player-sprite';
-    playerWrap.appendChild(Assets.createElement('player'));
+    playerWrap.appendChild(Assets.createElement('playerDown1', { extraClass: 'obj-player' }));
     inner.appendChild(playerWrap);
     puzzle.playerEl = playerWrap;
+    puzzle.lastPoseKey = 'down:0';
 
     vp.appendChild(inner);
     syncPuzzleVisuals();
@@ -3016,7 +3028,6 @@
       const bx = $('bg-lo-box');
       if (bx) {
         bx.classList.toggle('is-ordered', !!v.ordered);
-        bx.classList.toggle('is-numbered', !!v.numbered);
         const items = ['PC', '電源', '配線'];
         bx.innerHTML = '';
         items.forEach(function (t, idx) {
@@ -3157,6 +3168,28 @@
 
       // X軸移動
       const isLadderStage = fd.sceneType === 'ladder';
+      if (vx !== 0 || vy !== 0) {
+        if (Math.abs(vx) > 0) {
+          puzzle.facing = vx > 0 ? 'right' : 'left';
+        } else {
+          puzzle.facing = vy > 0 ? 'down' : 'up';
+        }
+        puzzle.walkAnimTime += dt;
+        if (puzzle.walkAnimTime >= 0.18) {
+          puzzle.walkAnimTime = 0;
+          puzzle.walkFrame = puzzle.walkFrame === 0 ? 1 : 0;
+        }
+      } else {
+        puzzle.walkAnimTime = 0;
+        puzzle.walkFrame = 0;
+      }
+      const nextPoseKey = puzzle.facing + ':' + puzzle.walkFrame;
+      if (nextPoseKey !== puzzle.lastPoseKey) {
+        puzzle.lastPoseKey = nextPoseKey;
+        if (Assets && typeof Assets.setPlayerPose === 'function') {
+          Assets.setPlayerPose(puzzle.playerEl, puzzle.facing, puzzle.walkFrame);
+        }
+      }
       const LADDER_GROUND_Y = 146; // 地面上端 180 - PLAYER_H(34)
       const LADDER_CLIFF_Y = 46;   // 崖上端 80 - PLAYER_H(34)
       const LADDER_CLIFF_X = 224;
@@ -3353,6 +3386,12 @@
 
       // ゴール到達判定（自動遷移を廃止し、簡潔な解説＋タップ／クリックで次ステージへ）
       if (!isGoalDoorLocked && rectsOverlap({ x: puzzle.px, y: puzzle.py, w: PLAYER_W, h: PLAYER_H }, g)) {
+        puzzle.walkFrame = 0;
+        puzzle.walkAnimTime = 0;
+        puzzle.lastPoseKey = puzzle.facing + ':0';
+        if (Assets && typeof Assets.setPlayerPose === 'function') {
+          Assets.setPlayerPose(puzzle.playerEl, puzzle.facing, 0);
+        }
         state.isRunning = true;
         stopPuzzleLoop();
         renderPuzzleInspector();
@@ -3431,7 +3470,7 @@
   }
 
   // ------------------------------------------------------------------
-  // 10F ボス戦（HTML/CSS ＆ Bootstrap 5・毎回ランダム3フェーズ）
+  // 1F 出口ロビー（講師陣最終実技：HTML/CSS ＆ Bootstrap 5・毎回ランダム3フェーズ）
   // ------------------------------------------------------------------
   function startBossBattle() {
     state.bossHp = state.bossPhases.length;

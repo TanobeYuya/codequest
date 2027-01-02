@@ -1,4 +1,4 @@
-# CodeQuest（仮） アセット棚卸し & 制作用プロンプト集（v0.28 進捗反映）
+# CodeQuest（仮） アセット棚卸し & 制作用プロンプト集（v0.30 進捗反映）
 
 > **目的**：現在 `■`（仮オブジェクト）や SVG プレースホルダー・無音になっている **アイコン・オブジェクト・背景・紙芝居イラスト・BGM・SE** を、後から一気に差し替えられるように整理したドキュメント兼プロンプト集です。
 >
@@ -13,7 +13,7 @@
 | **オブジェクト / スプライト** | Copilot / Dreamina | ◯ 手軽で高品質<br>△ **背景透過（PNG アルファ）が出しにくい**<br>△ 1 枚ずつ作ると画風・頭身・縁取りがバラつきやすい | **① 内蔵 `image-generator`（Nano Banana）でリファレンス画像指定の統一量産**（1 枚目を基準に画風を固定できる）<br>**② スプライトシート一括生成 → 透過・切り出し**（1 枚に 4〜8 種まとめると画風が揃う）<br>**③ ドット絵特化ツール**（PixelLab / Retro Diffusion / Aseprite）<br>**④ UI 系は軽量 SVG**（数 KB でボケず CSP 相性◎） |
 | **背景 / 紙芝居（5 枚）** | Dreamina / Copilot | **◎ 非常に相性良し！**<br>透過が不要で、構図・光の表現が得意 | **Dreamina / Copilot / Nano Banana** のどれでも OK。先に「共通スタイル」を固定して 5 枚連続生成すると統一感が出る |
 | **BGM（5 曲＋ジングル 2）** | **Suno** | **◎ 最適！**<br>`Instrumental: ON` で高品質なゲーム BGM が数分で完成 | **Suno** で生成し、**Audacity（無料）** 等でイントロ／ループ切れ目をトリム → **OGG（または軽量 MP3）** 書き出し。<br>※ Public 公開・配布／商用利用時は **Suno の有料プラン権利条件** を必ず確認すること |
-| **SE（効果音 16 種）** | Suno | **△ 不向き**<br>楽曲向けのため「0.1〜0.4 秒のキレ良い単発音」「無音余白ゼロ」が作りにくい | **① Web Audio API（コード内蔵チップチューン SE）：最推奨！** 無料・ファイル 0KB・読込ゼロ・CSP 準拠・レトロ感抜群<br>**② jsfxr / sfxr（無料ブラウザツール）**：1 クリックでドット絵系 SE（選択・爆発・コイン・ジャンプ等）を WAV 出力<br>**③ ElevenLabs SFX / 効果音ラボ**：リアルな爆発音・扉開閉音・紙めくり音が必要なときだけピンポイント利用 |
+| **SE（効果音 17 種）** | Suno | **△ 不向き**<br>楽曲向けのため「0.1〜0.4 秒のキレ良い単発音」「無音余白ゼロ」が作りにくい | **① Web Audio API（コード内蔵チップチューン SE）：最推奨！** 無料・ファイル 0KB・読込ゼロ・CSP 準拠・レトロ感抜群<br>**② jsfxr / sfxr（無料ブラウザツール）**：1 クリックでドット絵系 SE（選択・爆発・コイン・ジャンプ等）を WAV 出力<br>**③ ElevenLabs SFX / 効果音ラボ**：リアルな爆発音・扉開閉音・紙めくり音が必要なときだけピンポイント利用 |
 
 > [!TIP]
 > **背景透過のコツ（Copilot / Dreamina 使用時）**
@@ -29,8 +29,8 @@
 assets/
 ├── icons/          # favicon.svg, ogp.png, ui-*.svg
 ├── objects/        # player.png, key.png, rock.png ... (128x128 透過 PNG / WebP)
-├── bg/             # bg-hallway.webp, bg-valley.webp ... (800x440 横長 400:220 比率)
-├── story/          # door.webp, building.webp, lecturers.webp, explosion.webp, stairs.webp (1280x720 16:9)
+├── bg/             # bg-hallway.jpg, bg-valley.jpg ... (800x440 横長 400:220 比率)
+├── story/          # door.jpg, building.jpg, lecturers.jpg, explosion.jpg, stairs.jpg (960x540 16:9)
 └── audio/
     ├── bgm/        # title.mp3, intro.mp3, main-puzzle.mp3, bootstrap.mp3, final-exam.mp3
     └── se/         # ※ Web Audio API 内蔵なら空で OK（外部ファイル化する場合のみ配置）
@@ -79,7 +79,7 @@ assets/
 
 ---
 
-### B. ゲームオブジェクト（`js/assets.js` 全 41 キー棚卸し）
+### B. ゲームオブジェクト（`js/assets.js` 全 47 キー棚卸し：うち実ファイル 22 枚）
 
 - 現行使用中：**38 種**（★必須 16 種 / ○準必須 12 種 / △CSS 描画維持で OK 10 種）
 - 旧クイズバトル名残の未使用：**3 種（制作不要）** — `monsterTag`（トジワスレン）、`monsterCssMiss`（フォントカラーン）、`monsterBootstrap`（ブートスラッパー）
@@ -88,15 +88,15 @@ assets/
 
 | `assets.js` キー | 名前 | 英語プロンプト（末尾に共通スタイル＋透過用サフィックスを付与） |
 | :--- | :--- | :--- |
-| `player` | 自機（Tech0 受講者） | `cute determined young programming student character wearing a hoodie and backpack holding a glowing laptop, front-facing chibi game sprite` |
-| `goal` | ゴール旗 | `green and gold checkered exit goal flag standing upright on a small pedestal, glowing sparkle` |
-| `rock` | 岩 | `chunky gray stone boulder blocking a path, top-down 3/4 view` |
-| `key` | 鍵 | `shiny golden antique dungeon key with subtle glint, horizontal diagonal angle` |
-| `wall` | 壁 / 封鎖壁 | `sturdy dark slate brick barrier wall block with hazard stripe edge` |
+| `player` | 自機（Tech0 受講者） | ✅ v0.30 で 3 方向×2 歩行（`player-{down,up,right}-{1,2}.png`、左は `scaleX(-1)` 反転）へ拡張＆`player.png` 統一 |
+| `goal` | 非常口／階段サイン | ✅ v0.30 でオフィス非常口・下り階段アイコンへ刷新 |
+| `rock` | 岩 | 維持（`src="rock.png"` 設問コードとの整合のため） |
+| `key` | IC カードキー | ✅ v0.30 でブルー＆ゴールド IC セキュリティカードキーへ刷新 |
+| `wall` | 壁 / 封鎖バリケード | ✅ v0.30 で金属セキュリティバリケードへ刷新 |
 | `door` | 閉じた扉 | `heavy locked metal office security door with a prominent brass keyhole and red lock lamp` |
 | `doorOpen` | 開いた扉 | `same metal office security door wide open revealing warm golden light inside` |
 | `car` | 暴走車 | `side-view compact red city car rushing to the left, cartoon motion lines, glossy headlights` |
-| `sign` | 看板（札） | `wooden standing signpost board with a tiny pinned white memo sheet` |
+| `sign` | ホワイトボード | ✅ v0.30 でキャスター付きオフィス用ホワイトボードへ刷新 |
 | `brokenImg` | 壊れた画像 | `cracked broken photo frame icon with a tiny red X corner badge`（✅ v0.28 実装済み） |
 | `boss` | 1F 講師陣（HTML/CSS） | `comical intimidating tech instructor boss avatar wearing shiny glowing glasses and holding a giant HTML bracket staff, subtle aura` |
 | `bsBoss` | 1F 講師陣（BS5） | `upgraded purple-armored tech instructor boss avatar wearing glowing glasses and futuristic grid shield cape, purple energy aura` |
@@ -149,11 +149,11 @@ assets/
 
 | `story.js` キー | ファイル名 | 英語プロンプト（末尾に共通スタイルを付与） |
 | :--- | :--- | :--- |
-| `door` | `story/door.webp` | `a lone hopeful young student with a backpack standing in front of double entrance doors of a coding academy glowing with warm golden light, sparkling dust motes of hope and nervousness` |
-| `building` | `story/building.webp` | `looking up at a tall dramatic 10-story modern office skyscraper at night under a crescent moon, only the 10th floor windows glowing bright amber` |
-| `lecturers` | `story/lecturers.webp` | `three comical shadowy tech instructors standing side by side on the 10th floor, shiny glowing rectangular glasses catching the light, faintly floating code brackets behind them, dramatic comedic tension` |
-| `explosion` | `story/explosion.webp` | `comical dramatic cartoon explosion bursting out of a pair of office elevator doors, jagged amber and yellow blast cloud, billowing smoke, twisted metal door edges, humorous indie game cutscene moment` |
-| `stairs` | `story/stairs.webp` | `a determined young student silhouette looking down a dramatic spiral emergency stairwell descending from 10F toward a glowing green EXIT door far below at 1F` |
+| `door` | `story/door.jpg` | `a lone hopeful young student with a backpack standing in front of double entrance doors of a coding academy glowing with warm golden light, sparkling dust motes of hope and nervousness` |
+| `building` | `story/building.jpg` | `looking up at a tall dramatic 10-story modern office skyscraper at night under a crescent moon, only the 10th floor windows glowing bright amber` |
+| `lecturers` | `story/lecturers.jpg` | `three comical shadowy tech instructors standing side by side on the 10th floor, shiny glowing rectangular glasses catching the light, faintly floating code brackets behind them, dramatic comedic tension` |
+| `explosion` | `story/explosion.jpg` | `comical dramatic cartoon explosion bursting out of a pair of office elevator doors, jagged amber and yellow blast cloud, billowing smoke, twisted metal door edges, humorous indie game cutscene moment` |
+| `stairs` | `story/stairs.jpg` | `a determined young student silhouette looking down a dramatic spiral emergency stairwell descending from 10F toward a glowing green EXIT door far below at 1F` |
 
 ---
 
@@ -175,7 +175,7 @@ assets/
 
 ---
 
-### F. SE 効果音（全 16 種・イベント対応表）
+### F. SE 効果音（全 17 種・イベント対応表・`js/sound.js` 実装済み）
 
 **結論：SE は Suno ではなく、① Web Audio API（最推奨・0KB） または ② jsfxr / sfxr（無料）で作るのが圧倒的に高品質＆低コストです。**
 
@@ -205,10 +205,10 @@ assets/
 1. **Phase 1（完了 ✅：v0.26）**
    - **Web Audio API で SE 17 種を内蔵実装**（`js/sound.js`・ミュートボタン付き）
    - **紙芝居イラスト 5 枚** を生成し `assets/story/` へ配置（SVG 自動フォールバック温存）
-2. **Phase 2（主要完了 ✅：v0.28）**
-   - **必須ドット絵オブジェクト 全 16 種（`assets/objects/*.png`）**：`player`, `goal`, `rock`, `key`, `wall`, `door`, `doorOpen`, `car`, `sign`, `boss`, `bsBoss`, `hammer`, `scythe`, `shield`, `turret`, `brokenImg` すべて配置＆`js/assets.js` 反映済み（`■` 自動フォールバック温存）
+2. **Phase 2（主要完了 ✅：v0.28〜v0.30）**
+   - **必須ドット絵オブジェクト 全 16 種＋自機歩行 6 枚（`assets/objects/*.png` 計 22 枚）**：v0.30 で自機 3 方向×2 歩行スプライト追加（`player.png` 統一）、`sign`（ホワイトボード）・`wall`（金属バリケード）・`goal`（非常口／階段サイン）・`key`（IC カードキー）の 4 種をオフィス世界観へ刷新（`■` 自動フォールバック温存）
    - **主要ステージ背景 4 種（`assets/bg/*.jpg`）**：`bg-hallway`, `bg-valley`, `bg-road`, `bg-lobby-exam` 配置済み（別館は紫オーバーレイ、`hc-11` ハシゴは既存明瞭 CSS を維持）
-   - **任意追加（残 2 背景）**：専用画像 `bg-cliff-ladder` / `bg-annex-bs` は必要に応じて後から差し替え可能
+   - **任意追加（残 2 背景）**：専用画像 `bg-cliff-ladder` / `bg-annex-bs` は画像生成クォータ回復後の **v0.31** 以降で追加予定
 3. **Phase 3（仕上げ・公開強化）**
    - **Suno で BGM 5 曲＋ジングル 2 種** を生成・ループ調整して組み込み
    - 準必須オブジェクト 12 種（差し替えネタ用）と `favicon.svg` / `ogp.png` を追加
